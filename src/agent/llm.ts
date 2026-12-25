@@ -25,8 +25,20 @@ export interface LlmParse {
   intent?: 'order' | 'confirm' | 'deny' | 'track' | 'cancel' | 'edit';
 }
 
-const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-3-flash-preview';
-const FALLBACK_MODELS = [DEFAULT_MODEL, 'gemini-flash-lite-latest'];
+const FALLBACK_MODEL = 'gemini-flash-lite-latest';
+
+/**
+ * A model name is only used when it looks like one. A malformed value in the
+ * environment (a typo, a doubled paste) falls back to the known good model
+ * instead of quietly breaking every request.
+ */
+export function resolvedModel(): string {
+  const configured = (process.env.GEMINI_MODEL ?? '').trim();
+  const looksValid = /^gemini-[a-z0-9][a-z0-9.\-]{1,30}$/.test(configured);
+  return looksValid ? configured : 'gemini-3-flash-preview';
+}
+
+const FALLBACK_MODELS = () => [resolvedModel(), FALLBACK_MODEL];
 
 const SCHEMA = {
   type: 'object',
@@ -62,7 +74,7 @@ export async function parseWithGemini(text: string): Promise<LlmParse | null> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return null;
 
-  for (const model of FALLBACK_MODELS) {
+  for (const model of FALLBACK_MODELS()) {
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 6000);

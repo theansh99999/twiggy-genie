@@ -26,6 +26,7 @@ import {
 } from '../services/commerce.js';
 import { store } from '../store/memory.js';
 import { Genie } from '../agent/genie.js';
+import { resolvedModel } from '../agent/llm.js';
 import { stageDurationSeconds } from '../services/simulator.js';
 import type { UserProfile } from '../types.js';
 
@@ -101,7 +102,7 @@ export function apiRouter(): Router {
       simulator_seconds_per_stage: stageDurationSeconds(),
       llm: {
         provider: process.env.LLM_PROVIDER ?? 'none',
-        model: process.env.LLM_PROVIDER === 'gemini' ? process.env.GEMINI_MODEL ?? 'gemini-3-flash-preview' : null,
+        model: process.env.LLM_PROVIDER === 'gemini' ? resolvedModel() : null,
         key_configured: Boolean(process.env.GEMINI_API_KEY),
       },
       time: new Date().toISOString(),
