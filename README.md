@@ -7,7 +7,7 @@ allergen and budget rules enforced in code rather than in a prompt.
 
 India AI Open 2026, Round 2, AI Engineer (Build).
 
-- Live app: `https://twiggy-genie.onrender.com` (see "Live" below)
+- Live app: `https://twiggy-genie-wjnk.onrender.com` (see "Live" below)
 - MCP endpoint: `POST /mcp` (Streamable HTTP, bearer token per user)
 - Repo: https://github.com/theansh99999/twiggy-genie
 
@@ -56,7 +56,7 @@ Streamable HTTP:
   "mcpServers": {
     "twiggy": {
       "type": "http",
-      "url": "https://twiggy-genie.onrender.com/mcp",
+      "url": "https://twiggy-genie-wjnk.onrender.com/mcp",
       "headers": { "Authorization": "Bearer twg_..." }
     }
   }
