@@ -99,6 +99,11 @@ export function apiRouter(): Router {
       dataset: { restaurants: 120, dishes: 3000, cities: SUPPORTED_CITIES },
       store: store.stats(),
       simulator_seconds_per_stage: stageDurationSeconds(),
+      llm: {
+        provider: process.env.LLM_PROVIDER ?? 'none',
+        model: process.env.LLM_PROVIDER === 'gemini' ? process.env.GEMINI_MODEL ?? 'gemini-3-flash-preview' : null,
+        key_configured: Boolean(process.env.GEMINI_API_KEY),
+      },
       time: new Date().toISOString(),
     });
   });
