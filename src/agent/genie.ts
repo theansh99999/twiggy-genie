@@ -26,6 +26,7 @@ import {
   type SearchFilters,
 } from '../services/commerce.js';
 import { parseRequest, type ParsedRequest } from './nlu.js';
+import { llmEnabled, parseWithGemini } from './llm.js';
 import { dataset } from '../data/dataset.js';
 import { dishViolations } from '../domain/guardrails.js';
 import { deliveryFee, rupees } from '../lib/money.js';
@@ -76,6 +77,20 @@ export class Genie {
   /** One user turn -> a stream of events the UI can render as it happens. */
   async *handle(message: string): AsyncGenerator<GenieEvent> {
     const parsed = parseRequest(message, this.profile.city);
+    if (llmEnabled()) {
+      // The model reads the wording; the rules still decide what is allowed.
+      const fromModel = await parseWithGemini(message);
+      if (fromModel) {
+        for (const [key, value] of Object.entries(fromModel)) {
+          if (value === undefined || value === null) continue;
+          // An empty list from the model must not erase what the rules found.
+          if (Array.isArray(value) && value.length === 0) continue;
+          (parsed as any)[key] = value;
+        }
+        if (parsed.intent === 'unknown' && fromModel.intent) parsed.intent = fromModel.intent;
+        parsed.vague = parsed.intent === 'order' && !hasSignal(parsed);
+      }
+    }
     this.session.turns += 1;
     // A budget stays stated for the rest of the conversation, so the follow-up
     // "yes" still gets a preview measured against it.
@@ -636,6 +651,21 @@ export class Genie {
     console.error('[genie] unexpected error', error);
     return 'Something went wrong on my side. Nothing was ordered.';
   }
+}
+
+function hasSignal(parsed: ParsedRequest): boolean {
+  return Boolean(
+    parsed.diet ||
+      parsed.allergens.length ||
+      parsed.budget !== undefined ||
+      parsed.spiceMin !== undefined ||
+      parsed.spiceMax !== undefined ||
+      parsed.cuisine ||
+      parsed.restaurantName ||
+      parsed.restaurantQuery ||
+      parsed.dishQuery ||
+      parsed.maxEtaMinutes !== undefined,
+  );
 }
 
 export function resetSessions(): void {
