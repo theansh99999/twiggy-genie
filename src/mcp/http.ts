@@ -14,6 +14,7 @@ import { Router, type Request, type Response } from 'express';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { buildMcpServer } from './tools.js';
 import { store } from '../store/memory.js';
+import { consume } from '../services/ratelimit.js';
 
 function bearer(req: Request): string {
   const header = req.header('authorization') ?? '';
@@ -37,6 +38,18 @@ export function mcpRouter(): Router {
     const user = store.userByToken(token);
     if (!user) {
       jsonRpcError(res, 401, -32001, 'Invalid bearer token.');
+      return;
+    }
+    if (store.isTokenExpired(user)) {
+      jsonRpcError(res, 401, -32001, `Bearer token expired at ${user.token_expires_at}. Mint a new one with POST /api/eval/token.`);
+      return;
+    }
+    const limit = consume('mcp', token);
+    res.setHeader('X-RateLimit-Limit', String(limit.limit));
+    res.setHeader('X-RateLimit-Remaining', String(limit.remaining));
+    if (!limit.allowed) {
+      res.setHeader('Retry-After', String(limit.retryAfterSeconds));
+      jsonRpcError(res, 429, -32000, `Rate limited: ${limit.limit} calls per minute per token. Retry in ${limit.retryAfterSeconds}s.`);
       return;
     }
 

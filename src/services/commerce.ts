@@ -121,6 +121,9 @@ export interface CreateUserInput {
   name?: string;
 }
 
+/** Token lifetime. Long enough for an evaluation run, short enough to matter. */
+export const TOKEN_TTL_HOURS = Number(process.env.TOKEN_TTL_HOURS ?? 168);
+
 export function createUser(input: CreateUserInput): UserProfile {
   const city = resolveCity(input.city, 'Bengaluru');
   const center = CITY_CENTERS[city];
@@ -144,6 +147,7 @@ export function createUser(input: CreateUserInput): UserProfile {
     address,
     default_budget: input.budget && input.budget > 0 ? Math.round(input.budget) : 500,
     created_at: new Date().toISOString(),
+    token_expires_at: new Date(Date.now() + TOKEN_TTL_HOURS * 3600_000).toISOString(),
   };
   return store.createUser(profile);
 }
@@ -190,6 +194,7 @@ export function updateProfile(profile: UserProfile, patch: ProfilePatch): UserPr
 export function publicProfile(profile: UserProfile) {
   return {
     user_id: profile.id,
+    token_expires_at: profile.token_expires_at,
     name: profile.name,
     diet: profile.diet,
     allergens: profile.allergens,

@@ -28,9 +28,9 @@ cp .env.example .env      # nothing in it is required for a local run
 npm start                 # http://localhost:3000
 ```
 
-`npm test` runs 32 tests: guardrail units, API integration, agent behaviour (two separate
+`npm test` runs 40 tests: guardrail units, API integration, agent behaviour (two separate
 yeses before an order, refusal of an unsafe named dish, injection never producing an order,
-"make it two") and an MCP client that speaks the real Streamable HTTP protocol. `npm run evals` runs the 40 sample intents end to end.
+"make it two") an MCP client that speaks the real Streamable HTTP protocol, and auth (expiry, rotation, rate limits). `npm run evals` runs the 40 sample intents end to end.
 
 ## Test logins
 
@@ -43,7 +43,11 @@ curl -s -X POST http://localhost:3000/api/eval/token \
 # -> {"token":"twg_...", "user_id":"user_...", "profile":{...}}
 ```
 
-That token is both the REST bearer token and the MCP bearer token. The web app does the
+That token is both the REST bearer token and the MCP bearer token. It lasts 7 days
+(`TOKEN_TTL_HOURS`); `POST /api/token/rotate` swaps it for a fresh one without losing
+carts or orders, and every response carries `X-RateLimit-Limit` and `X-RateLimit-Remaining`.
+Limits are per token: 240 API calls, 120 MCP calls and 30 chat messages a minute, all
+configurable in `.env`. The web app does the
 same thing when you press "Start ordering", and the header's profile pill edits diet,
 allergens and budget.
 
@@ -77,6 +81,7 @@ The eight tools appear with typed schemas. `preview_order` returns a confirmatio
 | M4 | Genie agent: natural language ordering, multi-turn edits ("make it two", "remove the coffee", "swap the paneer"), one clarifying question when ambiguous, always previews, orders only after a yes | Done |
 | M5 | Guardrails in code: allergen dishes never added, diet never broken, a stated budget or delivery time is never exceeded silently, a total above ₹2000 needs a second confirmation, instructions hidden in restaurant data are stripped and ignored | Done |
 | M6 | Evals: all 40 sample intents end to end with task success, constraint violations, tool calls, latency and cost | Done |
+| M7 | Token expiry (7 days by default) with `POST /api/token/rotate`, and per-token rate limits on the API, MCP and chat, with `Retry-After` and `X-RateLimit-*` headers | Done |
 
 Deliberate gaps, stated rather than hidden:
 

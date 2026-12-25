@@ -51,6 +51,8 @@ export interface UserProfile {
   address: Address;
   default_budget: number;
   created_at: string;
+  /** When this token stops working. Mint a new one with POST /api/eval/token. */
+  token_expires_at: string;
 }
 
 export interface CartItem {

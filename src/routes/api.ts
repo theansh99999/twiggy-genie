@@ -14,6 +14,7 @@ import {
   cancelOrder,
   createUser,
   listOrders,
+  TOKEN_TTL_HOURS,
   menuFor,
   placeOrder,
   previewOrder,
@@ -24,7 +25,8 @@ import {
   updateProfile,
   viewCart,
 } from '../services/commerce.js';
-import { store } from '../store/memory.js';
+import { store, newToken } from '../store/memory.js';
+import { consume, rule } from '../services/ratelimit.js';
 import { Genie } from '../agent/genie.js';
 import { resolvedModel } from '../agent/llm.js';
 import { stageDurationSeconds } from '../services/simulator.js';
@@ -51,6 +53,27 @@ export function requireUser(req: Request, res: Response, next: NextFunction): vo
   const user = store.userByToken(token);
   if (!user) {
     res.status(401).json({ error: 'UNAUTHORIZED', message: 'Unknown token. Create one with POST /api/eval/token.' });
+    return;
+  }
+  if (store.isTokenExpired(user)) {
+    res.status(401).json({
+      error: 'TOKEN_EXPIRED',
+      message: `That token expired at ${user.token_expires_at}. Mint a new one with POST /api/eval/token.`,
+      expires_at: user.token_expires_at,
+    });
+    return;
+  }
+  const limit = consume('api', token);
+  res.setHeader('X-RateLimit-Limit', String(limit.limit));
+  res.setHeader('X-RateLimit-Remaining', String(limit.remaining));
+  if (!limit.allowed) {
+    res.setHeader('Retry-After', String(limit.retryAfterSeconds));
+    res.status(429).json({
+      error: 'RATE_LIMITED',
+      message: `Too many requests. Try again in ${limit.retryAfterSeconds}s.`,
+      limit: limit.limit,
+      window_seconds: 60,
+    });
     return;
   }
   req.user = user;
@@ -100,6 +123,12 @@ export function apiRouter(): Router {
       dataset: { restaurants: 120, dishes: 3000, cities: SUPPORTED_CITIES },
       store: store.stats(),
       simulator_seconds_per_stage: stageDurationSeconds(),
+      limits: {
+        token_ttl_hours: TOKEN_TTL_HOURS,
+        api_per_minute: rule('api').limit,
+        mcp_per_minute: rule('mcp').limit,
+        chat_per_minute: rule('chat').limit,
+      },
       llm: {
         provider: process.env.LLM_PROVIDER ?? 'none',
         model: process.env.LLM_PROVIDER === 'gemini' ? resolvedModel() : null,
@@ -121,6 +150,7 @@ export function apiRouter(): Router {
       res.status(201).json({
         token: user.token,
         user_id: user.id,
+        expires_at: user.token_expires_at,
         profile: publicProfile(user),
         mcp_url: '/mcp',
         hint: 'Use this token as the MCP bearer token and on every /api call.',
@@ -128,6 +158,14 @@ export function apiRouter(): Router {
     } catch (error) {
       handleError(error, res);
     }
+  });
+
+  /** Swap an expiring token for a fresh one without losing carts or orders. */
+  router.post('/token/rotate', requireUser, (req, res) => {
+    const fresh = newToken();
+    const expiresAt = new Date(Date.now() + TOKEN_TTL_HOURS * 3600_000).toISOString();
+    store.rotateToken(req.user!, fresh, expiresAt);
+    res.json({ token: fresh, expires_at: expiresAt, user_id: req.user!.id });
   });
 
   router.get('/cities', (_req, res) => {
@@ -273,6 +311,16 @@ export function apiRouter(): Router {
    * placed order, so the UI can show the work instead of a spinner.
    */
   router.post('/chat', requireUser, async (req, res) => {
+    const chatLimit = consume('chat', req.user!.token);
+    if (!chatLimit.allowed) {
+      res.setHeader('Retry-After', String(chatLimit.retryAfterSeconds));
+      res.status(429).json({
+        error: 'RATE_LIMITED',
+        message: `Too many chat messages. Try again in ${chatLimit.retryAfterSeconds}s.`,
+        limit: chatLimit.limit,
+      });
+      return;
+    }
     const message = String(req.body?.message ?? '').slice(0, 600);
     if (!message.trim()) {
       res.status(400).json({ error: 'EMPTY_MESSAGE', message: 'Say something first.' });

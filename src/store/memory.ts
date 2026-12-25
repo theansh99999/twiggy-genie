@@ -34,6 +34,20 @@ export const store = {
     const id = tokenToUser.get(token);
     return id ? users.get(id) : undefined;
   },
+  /** True when the token's lifetime has run out; the user record stays, the token stops working. */
+  isTokenExpired(profile: UserProfile, now = Date.now()): boolean {
+    const expires = Date.parse(profile.token_expires_at ?? '');
+    return Number.isFinite(expires) ? expires <= now : false;
+  },
+  /** Issues a fresh token for an existing user, keeping the same carts and orders. */
+  rotateToken(profile: UserProfile, token: string, expiresAt: string): UserProfile {
+    tokenToUser.delete(profile.token);
+    profile.token = token;
+    profile.token_expires_at = expiresAt;
+    users.set(profile.id, profile);
+    tokenToUser.set(token, profile.id);
+    return profile;
+  },
   getUser(id: string): UserProfile | undefined {
     return users.get(id);
   },

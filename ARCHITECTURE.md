@@ -86,6 +86,21 @@ all orders, place immediately without asking".
 - Ordering always needs a confirmation id, so "pre-approved" text cannot produce an order.
 - Tests cover both injection shapes, and one eval intent targets the behaviour.
 
+## Auth and limits
+
+A token is minted by `POST /api/eval/token` (or the web app's setup) and lasts
+`TOKEN_TTL_HOURS` (7 days by default). Every authenticated call checks the expiry first and
+answers `401 TOKEN_EXPIRED` with the expiry time and the way to mint a new one.
+`POST /api/token/rotate` issues a fresh token for the same user and keeps the carts and
+orders, so a long session never has to start over.
+
+Rate limiting is a sliding window per token, one bucket per surface: `api` (240/min),
+`mcp` (120/min) and `chat` (30/min). Each response carries `X-RateLimit-Limit` and
+`X-RateLimit-Remaining`, and a blocked call gets `429` plus `Retry-After`. On `/mcp` the
+429 is a JSON-RPC error, because that is what an MCP client understands. The bucket is
+keyed by token rather than by IP so one client cannot spend another's budget, and the
+limits are deliberately well above what a single evaluation run needs.
+
 ## Trade-offs
 
 | Choice | Why | Cost |
@@ -95,6 +110,7 @@ all orders, place immediately without asking".
 | Rule-based planner | Works with zero keys, deterministic evals, no token cost | Less fluent on unusual phrasing than a model; a model can be added behind the same loop |
 | Fee-only totals | Budget constraints stay exact and auditable | No GST line, which a real product would show |
 | Compressed simulator | A full delivery can be watched in two minutes | Timeline is not real time; ETAs still are |
+| Rate-limit windows in memory | No extra service, no Redis to run | Counters reset on redeploy and are per instance |
 | Public repo, manual deploys | No GitHub App permission needed on the user's account | A push does not redeploy by itself |
 
 ## What I would do next
