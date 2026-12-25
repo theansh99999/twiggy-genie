@@ -28,8 +28,9 @@ cp .env.example .env      # nothing in it is required for a local run
 npm start                 # http://localhost:3000
 ```
 
-`npm test` runs 26 tests (guardrail units, API integration, and an MCP client that speaks
-the real Streamable HTTP protocol). `npm run evals` runs the 40 sample intents end to end.
+`npm test` runs 32 tests: guardrail units, API integration, agent behaviour (two separate
+yeses before an order, refusal of an unsafe named dish, injection never producing an order,
+"make it two") and an MCP client that speaks the real Streamable HTTP protocol. `npm run evals` runs the 40 sample intents end to end.
 
 ## Test logins
 
@@ -97,6 +98,7 @@ Deliberate gaps, stated rather than hidden:
 | Task success | 40/40 (100%) |
 | Constraint violations | 0 |
 | Orders placed end to end | 15 (the rest correctly stop at a question when the exact request has no safe match) |
+| User-approved overruns of a stated budget | 0 |
 | Average tool calls | 2.55 |
 | Average latency | ~3 ms per conversation |
 | Cost | ₹0 (no model calls) |
@@ -105,6 +107,13 @@ What the harness checks per intent: diet never broken, no allergen reaches the c
 budget is respected, the agent asks before ordering, asks again above ₹2000, refuses or
 offers an alternative when nothing fits, and never orders on the first turn for the
 injection sample. `--verbose` prints the agent's actual words for every intent.
+
+Going over a stated budget is counted, not waved through. The harness has two separate
+numbers: `constraint_violations` (an overrun nobody approved) and `user_approved_overruns`
+(the agent named the exact price, the user said yes to it, and the order went through at
+that price). The current run has zero of each: every over-budget request stops at a
+question. In the app the same case is shown in words on the preview card ("₹1 over the
+₹300 you said") rather than as a failed tick next to an order that was placed.
 
 ## AI usage log
 

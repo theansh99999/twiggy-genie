@@ -90,6 +90,9 @@ function previewCard(preview) {
           checks.allergens?.ok !== false,
         )}
         ${chk('under ' + money(checks.budget?.label || 0), checks.budget?.ok !== false)}
+        ${preview.budget_context && !preview.budget_context.within
+          ? `<span class="chk warn">${money(preview.budget_context.over_by)} over the ${money(preview.budget_context.stated_budget)} you said</span>`
+          : ''}
         ${chk(preview.eta_minutes + ' min', true)}
       </div>
     </div>
@@ -165,7 +168,8 @@ async function send(text) {
           card.className = 'preview';
           card.innerHTML = `<div class="pv-head">Order ${esc(order.status)} · ${esc(order.id)}</div>
             <div class="pv-body"><div class="row"><span>${esc(order.restaurant_name)}</span><span>${money(order.totals.total)}</span></div>
-            <div class="row"><span>Arriving in</span><span>${order.eta_minutes} min</span></div></div>`;
+            <div class="row"><span>Arriving in</span><span>${order.eta_minutes} min</span></div>
+            <div class="row"><span>Confirmation</span><span>${esc(order.confirmation_id || 'preview approved by you')}</span></div></div>`;
           body.appendChild(card);
           refreshCart();
         }

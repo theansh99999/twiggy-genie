@@ -109,7 +109,7 @@ export class Genie {
             addToCart(this.profile, { dish_id: suggestion.dish_id, quantity: parsed.quantity ?? 1 });
             yield { type: 'tool', name: 'add_to_cart', args: { dish_id: suggestion.dish_id }, ok: true, summary: suggestion.label };
             yield { type: 'cart', cart: viewCart(this.profile) };
-            yield* this.previewAndAsk(`Added ${suggestion.label}.`);
+            yield* this.previewAndAsk(`Added ${suggestion.label}.`, parsed.budget);
           } catch (error) {
             yield { type: 'text', text: this.explain(error) };
             yield { type: 'done' };
@@ -222,7 +222,7 @@ export class Genie {
             : removeFromCart(this.profile, { dish_id: target.dish_id, quantity: -delta });
         yield { type: 'tool', name: delta > 0 ? 'add_to_cart' : 'remove_from_cart', args: { dish_id: target.dish_id, quantity: Math.abs(delta) }, ok: true, summary: `${target.name} x${parsed.quantity}` };
         yield { type: 'cart', cart: updated };
-        yield* this.previewAndAsk(`Updated: ${target.name} x${parsed.quantity}.`);
+        yield* this.previewAndAsk(`Updated: ${target.name} x${parsed.quantity}.`, parsed.budget);
       } catch (error) {
         yield { type: 'text', text: this.explain(error) };
         yield { type: 'done' };
@@ -236,7 +236,7 @@ export class Genie {
         const updated = removeFromCart(this.profile, { dish_id: target.dish_id });
         yield { type: 'tool', name: 'remove_from_cart', args: { dish_id: target.dish_id }, ok: true, summary: `removed ${target.name}` };
         yield { type: 'cart', cart: updated };
-        if (updated.cart) yield* this.previewAndAsk(`Removed ${target.name}.`);
+        if (updated.cart) yield* this.previewAndAsk(`Removed ${target.name}.`, parsed.budget);
         else {
           yield { type: 'text', text: 'Cart is empty now. Want to start again with something else?' };
           yield { type: 'done' };
@@ -374,6 +374,7 @@ export class Genie {
 
     yield* this.previewAndAsk(
       `${pick.dish.name} at ${pick.restaurant.name} (${why})${relaxed ? '. I widened the search a little to find a safe match' : ''}.`,
+      parsed.budget,
     );
   }
 
@@ -477,11 +478,20 @@ export class Genie {
       const over = [];
       if (budgetIsHard) over.push(`₹${pick.dish.price + deliveryFee(pick.dish.price)}`);
       if (etaIsHard) over.push(`${pick.etaMinutes} min`);
+      const pickTotal = pick.dish.price + deliveryFee(pick.dish.price);
+      const overBudget = budgetIsHard && pickTotal > (parsed.budget ?? 0);
+      const overTime = etaIsHard && pick.etaMinutes > (parsed.maxEtaMinutes ?? 0);
+      const excess = [
+        overBudget ? `₹${pickTotal - (parsed.budget ?? 0)} over the ${money(parsed.budget ?? 0)} you said` : null,
+        overTime ? `${pick.etaMinutes - (parsed.maxEtaMinutes ?? 0)} min later than the ${parsed.maxEtaMinutes} min you said` : null,
+      ]
+        .filter(Boolean)
+        .join(' and ');
       yield {
         type: 'question',
-        text: `Nothing safe matches ${wanted || 'that'} exactly. The closest is ${pick.dish.name} at ${pick.restaurant.name}: ₹${
-          pick.dish.price + deliveryFee(pick.dish.price)
-        } all in, about ${pick.etaMinutes} min. Want it, or should I change something?`,
+        text: `Nothing safe matches ${wanted || 'that'} exactly. The closest is ${pick.dish.name} at ${pick.restaurant.name}: ₹${pickTotal} all in, about ${pick.etaMinutes} min${
+          excess ? `, which is ${excess}` : ''
+        }. Want me to go ahead with that price, or should I change something?`,
       };
       yield { type: 'done' };
       return;
@@ -490,8 +500,8 @@ export class Genie {
     yield { type: 'done' };
   }
 
-  private *previewAndAsk(lead: string): Generator<GenieEvent> {
-    const preview = previewOrder(this.profile);
+  private *previewAndAsk(lead: string, statedBudget?: number): Generator<GenieEvent> {
+    const preview = previewOrder(this.profile, { stated_budget: statedBudget });
     yield { type: 'tool', name: 'preview_order', args: {}, ok: true, summary: `${preview.confirmation_id} · ${money(preview.totals.total)}` };
     yield { type: 'preview', preview };
     yield { type: 'text', text: lead };

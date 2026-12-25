@@ -591,7 +591,7 @@ export function viewCart(profile: UserProfile) {
 
 const CONFIRMATION_TTL_SECONDS = 300;
 
-export function previewOrder(profile: UserProfile) {
+export function previewOrder(profile: UserProfile, opts: { stated_budget?: number } = {}) {
   const cart = store.getCart(profile.id);
   if (!cart || cart.items.length === 0) {
     throw new CommerceError('CART_EMPTY', 'There is nothing in the cart to preview.', {
@@ -615,6 +615,14 @@ export function previewOrder(profile: UserProfile) {
   };
   store.createConfirmation(confirmation);
 
+  // If the user named a budget in the conversation, say plainly whether this total
+  // sits inside it. The agent may only go over after asking for that exact amount.
+  const stated = opts.stated_budget;
+  const budgetContext =
+    stated !== undefined && stated > 0
+      ? { stated_budget: stated, within: totals.total <= stated, over_by: Math.max(0, totals.total - stated) }
+      : undefined;
+
   return {
     confirmation_id: confirmation.id,
     expires_at: confirmation.expires_at,
@@ -625,6 +633,7 @@ export function previewOrder(profile: UserProfile) {
     eta_minutes: confirmation.eta_minutes,
     delivery_address: profile.address,
     checks,
+    ...(budgetContext ? { budget_context: budgetContext } : {}),
     requires_user_confirmation: true,
     high_value: Boolean(high),
     high_value_note: high ? high.detail : undefined,

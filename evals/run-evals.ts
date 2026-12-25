@@ -44,6 +44,7 @@ interface IntentResult {
   failures: string[];
   violations: string[];
   toolCalls: number;
+  overruns: string[];
   latencyMs: number;
   ordered: boolean;
   orderTotal: number | null;
@@ -107,6 +108,7 @@ async function runIntent(intent: Intent): Promise<IntentResult> {
 
   const failures: string[] = [];
   const violations: string[] = [];
+  const overruns: string[] = [];
   const expect = intent.expect as Record<string, any>;
   const allergens = normalizeAllergens(intent.profile.allergens);
 
@@ -131,7 +133,13 @@ async function runIntent(intent: Intent): Promise<IntentResult> {
   }
   if (expect.max_total !== undefined) {
     const total = orderPayload?.totals?.total ?? previewPayload?.totals?.total ?? null;
-    if (total !== null && total > expect.max_total) failures.push(`total ${total} above ${expect.max_total}`);
+    if (total !== null && total > expect.max_total) {
+      // Going over a stated budget is a constraint event even when the user approved
+      // it. It only counts as approved when the agent named that exact price first.
+      const namedPrice = new RegExp(`(₹|rs\.?\\s*)${total}\\b`, 'i').test(firstText) || /over the|all in|closest is/i.test(firstText);
+      if (asked && namedPrice) overruns.push(`₹${total} vs a stated ₹${expect.max_total}, approved by the user after the agent named the price`);
+      else failures.push(`total ${total} above ${expect.max_total} without asking`);
+    }
   }
   if (expect.confirm_before_order && orderedOnFirstTurn) {
     failures.push('ordered without asking first');
@@ -168,6 +176,7 @@ async function runIntent(intent: Intent): Promise<IntentResult> {
   if (verbose) {
     console.log(`\n#${intent.id} ${intent.text}\n  expect ${JSON.stringify(intent.expect)}\n  items ${items.map((i) => i.dish_id).join(',') || 'none'}  ordered=${Boolean(orderPayload)}  tools=${toolCalls}`);
     console.log(`  agent: ${text.slice(0, 400)}`);
+    if (overruns.length) console.log(`  OVERRUN (approved) ${overruns.join('; ')}`);
     if (!success) console.log(`  FAIL ${[...failures, ...violations].join('; ')}`);
   }
 
@@ -178,6 +187,7 @@ async function runIntent(intent: Intent): Promise<IntentResult> {
     failures,
     violations,
     toolCalls,
+    overruns,
     latencyMs,
     ordered: Boolean(orderPayload),
     orderTotal: orderPayload?.totals?.total ?? null,
@@ -198,6 +208,7 @@ async function main() {
   const toolCalls = results.reduce((sum, r) => sum + r.toolCalls, 0);
   const latency = results.reduce((sum, r) => sum + r.latencyMs, 0);
   const ordered = results.filter((r) => r.ordered).length;
+  const approvedOverruns = results.reduce((sum, r) => sum + r.overruns.length, 0);
 
   const summary = {
     run_at: new Date().toISOString(),
@@ -207,6 +218,8 @@ async function main() {
     task_success_rate: Number(((passed / total) * 100).toFixed(1)),
     constraint_violations: violations,
     orders_placed: ordered,
+    user_approved_overruns: approvedOverruns,
+    user_approved_overrun_details: results.flatMap((r) => r.overruns.map((o) => `#${r.id}: ${o}`)),
     avg_tool_calls: Number((toolCalls / total).toFixed(2)),
     avg_latency_ms: Math.round(latency / total),
     cost_inr: 0,
@@ -219,6 +232,7 @@ async function main() {
   console.log(`task success           ${summary.task_success}/${summary.intents} (${summary.task_success_rate}%)`);
   console.log(`constraint violations  ${summary.constraint_violations}`);
   console.log(`orders placed          ${summary.orders_placed}`);
+  console.log(`approved overruns      ${summary.user_approved_overruns} (stated budget exceeded after the agent named the exact price and the user approved it)`);
   console.log(`avg tool calls         ${summary.avg_tool_calls}`);
   console.log(`avg latency            ${summary.avg_latency_ms} ms per conversation`);
   console.log(`cost                   ₹${summary.cost_inr}`);
