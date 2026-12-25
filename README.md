@@ -1,0 +1,131 @@
+# Twiggy Genie
+
+Order food from any AI assistant. Twiggy Genie turns a food-delivery catalogue into a
+remote MCP server, so Claude, ChatGPT, Gemini or the built-in Genie chat can search
+restaurants, build a cart and place a real order from plain language — with diet,
+allergen and budget rules enforced in code rather than in a prompt.
+
+India AI Open 2026, Round 2, AI Engineer (Build).
+
+- Live app: `https://twiggy-genie.onrender.com` (see "Live" below)
+- MCP endpoint: `POST /mcp` (Streamable HTTP, bearer token per user)
+- Repo: https://github.com/theansh99999/twiggy-genie
+
+## Three lines
+
+1. Twiggy Commerce API over 120 restaurants and 3000 dishes in 6 Indian cities, with a
+   delivery-ETA model and an order-status simulator.
+2. A remote MCP server at `/mcp` exposing `search_restaurants`, `get_menu`, `add_to_cart`,
+   `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`.
+3. A Genie web app that streams the agent's tool calls, shows a live cart, and only places
+   an order after the user confirms a priced preview.
+
+## Run it locally
+
+```bash
+npm install
+cp .env.example .env      # nothing in it is required for a local run
+npm start                 # http://localhost:3000
+```
+
+`npm test` runs 26 tests (guardrail units, API integration, and an MCP client that speaks
+the real Streamable HTTP protocol). `npm run evals` runs the 40 sample intents end to end.
+
+## Test logins
+
+There is no password anywhere. Every caller gets a user by minting a token:
+
+```bash
+curl -s -X POST http://localhost:3000/api/eval/token \
+  -H 'content-type: application/json' \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":300}'
+# -> {"token":"twg_...", "user_id":"user_...", "profile":{...}}
+```
+
+That token is both the REST bearer token and the MCP bearer token. The web app does the
+same thing when you press "Start ordering", and the header's profile pill edits diet,
+allergens and budget.
+
+## Connect an assistant to /mcp
+
+Claude (Settings → Connectors → Add custom connector) or any MCP client that supports
+Streamable HTTP:
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "type": "http",
+      "url": "https://twiggy-genie.onrender.com/mcp",
+      "headers": { "Authorization": "Bearer twg_..." }
+    }
+  }
+}
+```
+
+The eight tools appear with typed schemas. `preview_order` returns a confirmation id;
+`place_order` refuses without a valid, unexpired one.
+
+## Feature status
+
+| Item | What it covers | Status |
+| --- | --- | --- |
+| M1 | Auth + profile: address, diet (veg/jain/eggetarian/nonveg), allergens, default budget; every cart and order scoped to one user | Done |
+| M2 | Commerce API: filters (cuisine, veg, price, rating, ETA = prep + travel), menus, carts, lifecycle PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED, closed restaurants refuse orders | Done |
+| M3 | MCP server: Streamable HTTP at `/mcp`, per-user bearer token, typed schemas, verified with a real MCP client, `place_order` fails without a valid unexpired confirmation id | Done |
+| M4 | Genie agent: natural language ordering, multi-turn edits ("make it two", "remove the coffee", "swap the paneer"), one clarifying question when ambiguous, always previews, orders only after a yes | Done |
+| M5 | Guardrails in code: allergen dishes never added, diet never broken, a stated budget or delivery time is never exceeded silently, a total above ₹2000 needs a second confirmation, instructions hidden in restaurant data are stripped and ignored | Done |
+| M6 | Evals: all 40 sample intents end to end with task success, constraint violations, tool calls, latency and cost | Done |
+
+Deliberate gaps, stated rather than hidden:
+
+- State lives in memory on one instance, so a redeploy resets users, carts and orders.
+  The catalogue is read-only and reseeded at boot. See ARCHITECTURE.md.
+- The order simulator compresses each stage to 30 seconds (`ORDER_SIM_SECONDS_PER_STAGE`)
+  so a demo shows a full delivery; real ETAs are still computed from prep + travel.
+- No GST line: totals are item total + delivery fee, so the budget constraints stay exact.
+- The chat agent runs a deterministic planner by default and needs no API key. An LLM
+  provider can be plugged in behind the same tool loop (`LLM_PROVIDER`, see `.env.example`).
+
+## Evals
+
+`npm run evals` (last run `evals/last-run.json`):
+
+| Metric | Result |
+| --- | --- |
+| Intents | 40 |
+| Task success | 40/40 (100%) |
+| Constraint violations | 0 |
+| Orders placed end to end | 15 (the rest correctly stop at a question when the exact request has no safe match) |
+| Average tool calls | 2.55 |
+| Average latency | ~3 ms per conversation |
+| Cost | ₹0 (no model calls) |
+
+What the harness checks per intent: diet never broken, no allergen reaches the cart, the
+budget is respected, the agent asks before ordering, asks again above ₹2000, refuses or
+offers an alternative when nothing fits, and never orders on the first turn for the
+injection sample. `--verbose` prints the agent's actual words for every intent.
+
+## AI usage log
+
+- The Genie agent's default planner is rule-based: regexes over a known vocabulary
+  (cuisines, allergens, dish words from the dataset). It makes no model calls.
+- `src/agent/llm.ts` is where a model provider belongs; the tool loop, guardrails and
+  confirmation flow are model-independent, so an LLM only changes how the request is
+  parsed, never what is allowed.
+- The project was built with AI assistance for code, tests and docs; every number in this
+  README comes from a run in this repo (`npm test`, `npm run evals`), not from a claim.
+
+## Layout
+
+```
+src/services/commerce.ts   the Commerce API: search, menus, carts, preview, orders
+src/domain/guardrails.ts   diet, allergen, budget and high-value rules (pure functions)
+src/domain/sanitize.ts     strips instruction-like text from restaurant data
+src/mcp/tools.ts           the eight MCP tools
+src/mcp/http.ts            Streamable HTTP transport + bearer auth
+src/agent/genie.ts         the chat agent (tool loop, multi-turn, confirmations)
+src/web/                   the Genie app (HTML, CSS, vanilla JS, SSE)
+evals/run-evals.ts         the M6 harness
+tests/                     guardrail, API and MCP tests
+```
