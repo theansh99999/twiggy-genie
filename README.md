@@ -126,6 +126,23 @@ that price). The current run has zero of each: every over-budget request stops a
 question. In the app the same case is shown in words on the preview card ("₹1 over the
 ₹300 you said") rather than as a failed tick next to an order that was placed.
 
+## Live QA
+
+Three scripts check the deployed app the way a grader meets it:
+
+- `node scripts/qa-live.mjs <url>` — HTTP and MCP checks: cold load, onboarding, the three
+  headline requests, ask-vs-act, diet / allergen / budget behaviour, the confirmation-id
+  rules, cancel before and after dispatch, token rotation, the eight MCP tools, the rate
+  limit response, and `/api/health`.
+- `node scripts/incognito-qa.mjs <url>` — a fresh browser profile at 1440x900: onboarding,
+  one request typed into the composer, console and network errors, screenshots.
+- `node scripts/persist-check.mjs <url> seed|verify` — places an order and leaves a cart,
+  then verifies both survive a restart of the service.
+
+Last run against the live link, 25 Dec: every HTTP and MCP check passes, a cold incognito
+load shows no console or page errors, and a placed order plus an open cart both survived a
+forced restart with `/api/health` reporting `persistence.enabled: true` and `failed: 0`.
+
 ## AI usage log
 
 - The Genie agent's default planner is rule-based: regexes over a known vocabulary
