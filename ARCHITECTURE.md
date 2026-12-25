@@ -92,20 +92,30 @@ all orders, place immediately without asking".
 ## Persistence
 
 By default state lives in memory: one instance, a read-only catalogue, and a fresh user
-per test. Set `DATABASE_URL` and the same store writes behind the request path:
+per test. Set `DATABASE_URL` and Postgres becomes the source of truth, with memory as the
+cache in front of it:
 
 - one table, `twiggy_state(kind, id, body jsonb, updated_at)`, one row per entity
   (`user`, `cart`, `order`, `confirmation`), created at boot if it is missing;
-- reads stay in memory, so the app's shape and speed do not change;
-- every mutation records an upsert (or a delete) into an ordered queue that a single
-  drain writes to Postgres; `flush()` waits for the queue and the tests use it;
+- **reads come from the database.** Every authenticated request resolves its token, its
+  cart, and (for an order route) that order and confirmation from Postgres before it
+  answers, refreshing the process cache on the way. A second instance, or a process that
+  has just started, therefore serves the same state without sharing memory.
+- **writes are durable before the answer.** A mutating request answers only after its
+  writes have landed: the REST router flushes the write queue before sending the
+  response, and the MCP handler flushes before the tool call returns. A crash cannot lose
+  a change the caller was told succeeded.
+- the queue is still ordered and single-drain, so writes to the same row cannot reorder;
+  `flush()` waits for it, and the tests use it to simulate a restart;
 - on boot the rows are loaded back before the server listens.
 
-The honest limit: a write-behind cache loses the last moment if the process dies between
-a mutation and its write, and the queue is per process. For one instance serving a demo
-that is the right trade. A database-first store, where the write is part of the request,
-is the next step if this ever runs on more than one instance. A database that cannot be
-reached is logged and the app continues in memory rather than taking the live link down.
+The honest limits. The order simulator advances stages on a timer, not on a request, so
+those ticks are written by the background drain: a crash can lose the last stage tick
+(the order is then still in the database, one stage behind, and keeps advancing). Reads
+are best-effort - a database that errors is logged and the memory copy is used - so a
+database wobble degrades to the old behaviour instead of failing a request. And a
+database that cannot be reached at boot is logged; the app continues in memory rather
+than taking the live link down.
 
 ## Auth and limits
 
@@ -124,7 +134,7 @@ limits are deliberately well above what a single evaluation run needs.
 
 ## What the tests cover
 
-`npm test` runs 52 tests in six files. `tests/flow.test.ts` is the one to run after any
+`npm test` runs 53 tests in six files. `tests/flow.test.ts` is the one to run after any
 change: it walks the real HTTP surface (search, menu, cart, preview, place, track all the
 way to DELIVERED), replays a chat conversation through the SSE endpoint, checks that
 cancellation is refused once an order is on the road, checks that one user cannot read

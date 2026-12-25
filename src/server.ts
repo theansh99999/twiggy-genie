@@ -12,6 +12,7 @@ import { mcpRouter } from './mcp/http.js';
 import { startSimulator } from './services/simulator.js';
 import { store } from './store/memory.js';
 import { flush, setSink } from './store/persistence.js';
+import { setReader } from './store/reads.js';
 
 export function createApp() {
 const app = express();
@@ -57,6 +58,8 @@ export async function restoreState(): Promise<{ driver: 'postgres' | 'memory'; r
     const rows = await sink.hydrate();
     store.hydrate(rows);
     setSink(sink);
+    // Reads come from the same connection: memory is a cache in front of Postgres.
+    setReader(sink);
     console.log(`[twiggy-genie] restored ${rows.length} rows from Postgres`);
     return { driver: 'postgres', rows: rows.length };
   } catch (error) {

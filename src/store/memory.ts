@@ -65,6 +65,10 @@ export const store = {
     carts.set(cart.user_id, cart);
     record('cart', cart.user_id, cart);
   },
+  /** Cache-only drop, used when a read-through says the database has no cart. */
+  dropCachedCart(userId: string): void {
+    carts.delete(userId);
+  },
   clearCart(userId: string): void {
     carts.delete(userId);
     forget('cart', userId);

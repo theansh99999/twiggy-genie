@@ -29,6 +29,8 @@ import { store, newToken } from '../store/memory.js';
 import { consume, rule } from '../services/ratelimit.js';
 import { persistenceStats } from '../store/persistence.js';
 import { getWhy } from '../services/why.js';
+import { refreshCart, refreshConfirmation, refreshOrder, refreshOrdersForUser, refreshUserByToken } from '../store/reads.js';
+import { flush } from '../store/persistence.js';
 import { Genie } from '../agent/genie.js';
 import { resolvedModel } from '../agent/llm.js';
 import { stageDurationSeconds } from '../services/simulator.js';
@@ -43,7 +45,7 @@ declare global {
   }
 }
 
-export function requireUser(req: Request, res: Response, next: NextFunction): void {
+export async function requireUser(req: Request, res: Response, next: NextFunction): Promise<void> {
   const header = req.header('authorization') ?? '';
   const token = header.toLowerCase().startsWith('bearer ')
     ? header.slice(7).trim()
@@ -52,7 +54,9 @@ export function requireUser(req: Request, res: Response, next: NextFunction): vo
     res.status(401).json({ error: 'UNAUTHORIZED', message: 'Send an Authorization: Bearer <token> header.' });
     return;
   }
-  const user = store.userByToken(token);
+  // Resolved from Postgres when it is configured, so a second instance and a fresh
+  // process both see the same user; memory is the fallback.
+  const user = await refreshUserByToken(token);
   if (!user) {
     res.status(401).json({ error: 'UNAUTHORIZED', message: 'Unknown token. Create one with POST /api/eval/token.' });
     return;
@@ -79,6 +83,9 @@ export function requireUser(req: Request, res: Response, next: NextFunction): vo
     return;
   }
   req.user = user;
+  // The cart is the one piece of state almost every route touches: refresh it here so
+  // a request never serves a cart that another instance has already changed.
+  await refreshCart(user.id);
   next();
 }
 
@@ -117,6 +124,32 @@ function numberParam(value: unknown): number | undefined {
 
 export function apiRouter(): Router {
   const router = Router();
+
+  /**
+   * Durability in the request path: a mutating request answers only after its writes
+   * have reached Postgres. Without this the write-behind queue could lose an
+   * acknowledged cart change to a crash. A failed flush still answers, because the
+   * memory state is correct and the alternative is failing a request that worked.
+   */
+  router.use((req, res, next) => {
+    if (!['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method)) {
+      next();
+      return;
+    }
+    const sendJson = res.json.bind(res);
+    res.json = ((body: unknown) => {
+      void (async () => {
+        try {
+          await flush();
+        } catch (error) {
+          console.error('[api] flush before response failed', error);
+        }
+        sendJson(body);
+      })();
+      return res;
+    }) as typeof res.json;
+    next();
+  });
 
   router.get('/health', (_req, res) => {
     res.json({
@@ -276,7 +309,7 @@ export function apiRouter(): Router {
     }
   });
 
-  router.post('/orders', requireUser, (req, res) => {
+  router.post('/orders', requireUser, async (req, res) => {
     const parsed = z
       .object({ confirmation_id: z.string().optional(), confirm_total_over_2000: z.boolean().optional() })
       .safeParse(req.body ?? {});
@@ -285,6 +318,8 @@ export function apiRouter(): Router {
       return;
     }
     try {
+      // The confirmation must be the one the database holds, not a cached copy.
+      if (parsed.data.confirmation_id) await refreshConfirmation(parsed.data.confirmation_id);
       const order = placeOrder(req.user!, parsed.data);
       res.status(201).json({
         order_id: order.id,
@@ -301,20 +336,23 @@ export function apiRouter(): Router {
     }
   });
 
-  router.get('/orders', requireUser, (req, res) => {
+  router.get('/orders', requireUser, async (req, res) => {
+    await refreshOrdersForUser(req.user!.id);
     res.json({ orders: listOrders(req.user!) });
   });
 
-  router.get('/orders/:id', requireUser, (req, res) => {
+  router.get('/orders/:id', requireUser, async (req, res) => {
     try {
+      await refreshOrder(req.params.id);
       res.json(trackOrder(req.user!, req.params.id));
     } catch (error) {
       handleError(error, res);
     }
   });
 
-  router.post('/orders/:id/cancel', requireUser, (req, res) => {
+  router.post('/orders/:id/cancel', requireUser, async (req, res) => {
     try {
+      await refreshOrder(req.params.id);
       res.json(cancelOrder(req.user!, req.params.id));
     } catch (error) {
       handleError(error, res);

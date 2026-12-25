@@ -23,6 +23,12 @@ CREATE TABLE IF NOT EXISTS twiggy_state (
 export interface PostgresSink extends Sink {
   hydrate(): Promise<Array<{ kind: EntityKind; id: string; body: unknown }>>;
   count(): Promise<number>;
+  /** Read one row straight from the database, not from any cache. */
+  read(kind: EntityKind, id: string): Promise<unknown | null>;
+  /** Read every row of a kind; used to serve a user's orders from the database. */
+  readKind(kind: EntityKind): Promise<unknown[]>;
+  /** Resolve a bearer token to its user without trusting a process cache. */
+  readUserByToken(token: string): Promise<unknown | null>;
 }
 
 export async function connectPostgres(pool: Queryable): Promise<PostgresSink> {
@@ -51,6 +57,25 @@ export async function connectPostgres(pool: Queryable): Promise<PostgresSink> {
     async count() {
       const { rows } = await pool.query('SELECT count(*)::int AS n FROM twiggy_state');
       return Number(rows[0]?.n ?? 0);
+    },
+    async read(kind, id) {
+      const { rows } = await pool.query('SELECT body FROM twiggy_state WHERE kind = $1 AND id = $2', [kind, id]);
+      if (rows.length === 0) return null;
+      const body = rows[0].body;
+      return typeof body === 'string' ? JSON.parse(body) : body;
+    },
+    async readKind(kind) {
+      const { rows } = await pool.query('SELECT body FROM twiggy_state WHERE kind = $1', [kind]);
+      return rows.map((row) => (typeof row.body === 'string' ? JSON.parse(row.body) : row.body));
+    },
+    async readUserByToken(token) {
+      const { rows } = await pool.query(
+        `SELECT body FROM twiggy_state WHERE kind = 'user' AND body->>'token' = $1 LIMIT 1`,
+        [token],
+      );
+      if (rows.length === 0) return null;
+      const body = rows[0].body;
+      return typeof body === 'string' ? JSON.parse(body) : body;
     },
   };
 }

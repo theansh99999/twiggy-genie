@@ -15,6 +15,8 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { buildMcpServer } from './tools.js';
 import { store } from '../store/memory.js';
 import { consume } from '../services/ratelimit.js';
+import { refreshUserByToken } from '../store/reads.js';
+import { flush } from '../store/persistence.js';
 
 function bearer(req: Request): string {
   const header = req.header('authorization') ?? '';
@@ -35,7 +37,7 @@ export function mcpRouter(): Router {
       jsonRpcError(res, 401, -32001, 'Missing bearer token. Create one with POST /api/eval/token and send it as Authorization: Bearer <token>.');
       return;
     }
-    const user = store.userByToken(token);
+    const user = await refreshUserByToken(token);
     if (!user) {
       jsonRpcError(res, 401, -32001, 'Invalid bearer token.');
       return;
@@ -66,6 +68,9 @@ export function mcpRouter(): Router {
     try {
       await server.connect(transport);
       await transport.handleRequest(req, res, req.body);
+      // A tool call that changed the cart or placed an order answers only once the
+      // write is in Postgres, same rule as the REST surface.
+      await flush();
     } catch (error) {
       console.error('[mcp] request failed', error);
       if (!res.headersSent) jsonRpcError(res, 500, -32603, 'Internal MCP error.');

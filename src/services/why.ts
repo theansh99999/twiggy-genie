@@ -60,7 +60,7 @@ function describe(reason: WhyReason): string {
 }
 
 /** Safety first, then money and time: "80 not veg, 79 with peanut, 24 over ₹300". */
-const PRIORITY: WhyKind[] = ['diet', 'allergen', 'budget', 'eta', 'closed', 'spice', 'query'];
+const PRIORITY: WhyKind[] = ['diet', 'allergen', 'budget', 'eta', 'spice', 'closed', 'query'];
 
 export function summarizeReasons(reasons: WhyReason[]): string {
   const ordered = [...reasons]

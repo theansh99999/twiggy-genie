@@ -8,11 +8,13 @@ import { newDb } from 'pg-mem';
 import { connectPostgres } from '../src/store/postgres.js';
 import { flush, record, setSink, persistenceStats, forget, resetPersistenceForTests } from '../src/store/persistence.js';
 import { store } from '../src/store/memory.js';
+import { refreshCart, refreshOrder, refreshUserByToken, refreshOrdersForUser, resetReadsForTests, setReader } from '../src/store/reads.js';
 import { createUser, addToCart, previewOrder, placeOrder } from '../src/services/commerce.js';
 import { dataset } from '../src/data/dataset.js';
 
 test.afterEach(() => {
   resetPersistenceForTests();
+  resetReadsForTests();
   store.resetForTests();
 });
 
@@ -92,4 +94,52 @@ test('a failing sink does not throw into the request path', async () => {
   await flush();
   assert.ok(persistenceStats().failed >= 1, 'the failure is counted, not thrown');
   assert.equal(persistenceStats().pending, 0, 'the queue drains instead of growing forever');
+});
+
+test('a request reads its user, cart and order from Postgres, not from process memory', async () => {
+  const { sink } = await freshSink();
+  setSink(sink);
+  setReader(sink);
+
+  const profile = createUser({ diet: 'veg', allergens: ['peanut'], city: 'Bengaluru', budget: 600 });
+  const dish = dataset.dishes.find((d) => {
+    const r = dataset.restaurantById.get(d.restaurant_id);
+    return r?.city === 'Bengaluru' && d.veg_type === 'veg' && d.allergens.length === 0;
+  })!;
+  addToCart(profile, { dish_id: dish.id, quantity: 1 });
+  const preview = previewOrder(profile);
+  const order = placeOrder(profile, { confirmation_id: preview.confirmation_id });
+  // A second, independent user with a cart that is still open.
+  const other = createUser({ diet: 'veg', city: 'Pune' });
+  const otherDish = dataset.dishes.find((d) => {
+    const r = dataset.restaurantById.get(d.restaurant_id);
+    return r?.city === 'Pune' && d.veg_type === 'veg' && d.allergens.length === 0;
+  })!;
+  addToCart(other, { dish_id: otherDish.id, quantity: 2 });
+  await flush();
+
+  // "Another instance": nothing in memory at all.
+  store.resetForTests();
+
+  const resolved = await refreshUserByToken(profile.token);
+  assert.ok(resolved, 'the token resolves from Postgres with an empty process cache');
+  assert.equal(resolved!.id, profile.id);
+
+  const fetchedOrder = await refreshOrder(order.id);
+  assert.ok(fetchedOrder, 'the order is read back from Postgres');
+  assert.equal(fetchedOrder!.status, 'PLACED');
+  assert.equal(fetchedOrder!.totals.total, order.totals.total);
+
+  const openCart = await refreshCart(other.id);
+  assert.ok(openCart, 'an open cart is read back from Postgres');
+  assert.equal(openCart!.items[0].qty, 2);
+
+  // The first user's cart was consumed by the order, so the read says "no cart" and
+  // the process cache must not resurrect one.
+  const consumed = await refreshCart(profile.id);
+  assert.equal(consumed, undefined, 'a cleared cart does not come back from memory');
+
+  const mine = await refreshOrdersForUser(profile.id);
+  assert.equal(mine.length, 1);
+  assert.equal(mine[0].id, order.id);
 });

@@ -28,7 +28,7 @@ cp .env.example .env      # nothing in it is required for a local run
 npm start                 # http://localhost:3000
 ```
 
-`npm test` runs 52 tests: guardrail units, API integration, agent behaviour (two separate
+`npm test` runs 53 tests: guardrail units, API integration, agent behaviour (two separate
 yeses before an order, refusal of an unsafe named dish, injection never producing an order,
 "make it two") an MCP client that speaks the real Streamable HTTP protocol, auth (expiry, rotation, rate limits), and a whole-flow suite that walks search to
 delivery over HTTP, replays a chat conversation, checks cancellation rules and runs the
@@ -86,14 +86,16 @@ The eight tools appear with typed schemas. `preview_order` returns a confirmatio
 | M6 | Evals: all 40 sample intents end to end with task success, constraint violations, tool calls, latency and cost | Done |
 | M7 | Token expiry (7 days by default) with `POST /api/token/rotate`, and per-token rate limits on the API, MCP and chat, with `Retry-After` and `X-RateLimit-*` headers | Done |
 | M8 | Postgres persistence behind the same store interface: carts, orders, users and confirmations survive a restart or redeploy (live on Neon) | Done |
+| M10 | Reads served from Postgres, not only writes: every request resolves its token, cart and order from the database, and a mutating request answers only after its write lands | Done |
 | M9 | "Why" surface: every search records what it dropped and why (diet, allergen, budget, ETA, closed, spice), the answer says it in one line, and `GET /api/why` returns it as data | Done |
 
 Deliberate gaps, stated rather than hidden:
 
-- State is written to Postgres behind the request path and restored at boot, so a redeploy
-  keeps carts and orders. Without `DATABASE_URL` the app falls back to memory only. The
-  write is not part of the request, so a hard crash can lose the last moment; the catalogue
-  is read-only and reseeded either way. See ARCHITECTURE.md.
+- With `DATABASE_URL` set, Postgres is the source of truth: reads are served from it and a
+  mutating request answers only after its write lands, so a crash or a second instance
+  cannot lose or contradict an acknowledged change. Without it the app falls back to
+  memory only. The order simulator still ticks on a timer, so a crash can lose the last
+  stage tick. See ARCHITECTURE.md.
 - The order simulator compresses each stage to 30 seconds (`ORDER_SIM_SECONDS_PER_STAGE`)
   so a demo shows a full delivery; real ETAs are still computed from prep + travel.
 - No GST line: totals are item total + delivery fee, so the budget constraints stay exact.
