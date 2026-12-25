@@ -94,6 +94,9 @@ export const store = {
   allOrders(): Order[] {
     return Array.from(orders.values());
   },
+  orderByIdempotencyKey(userId: string, key: string): Order | undefined {
+    return Array.from(orders.values()).find((o) => o.user_id === userId && o.idempotency_key === key);
+  },
   latestOrderForUser(userId: string): Order | undefined {
     return store.ordersForUser(userId)[0];
   },

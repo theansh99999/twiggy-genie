@@ -87,6 +87,10 @@ all orders, place immediately without asking".
 - Nothing in the ordering path reads a description to decide anything: prices, allergens,
   availability and open/closed all come from typed columns.
 - Ordering always needs a confirmation id, so "pre-approved" text cannot produce an order.
+- `place_order` takes an optional idempotency key (1-64 chars, body field or `Idempotency-Key`
+  header). The key is checked before the confirmation, because the confirmation is single
+  use and a retry would otherwise fail: the same key returns the original order with
+  `idempotent_replay: true`, and a retry without a key is still refused.
 - Tests cover both injection shapes, and one eval intent targets the behaviour.
 
 ## Persistence
@@ -142,7 +146,7 @@ limit. Without a database the windows are in memory, which is correct for one in
 
 ## What the tests cover
 
-`npm test` runs 54 tests in six files. `tests/flow.test.ts` is the one to run after any
+`npm test` runs 55 tests in six files. `tests/flow.test.ts` is the one to run after any
 change: it walks the real HTTP surface (search, menu, cart, preview, place, track all the
 way to DELIVERED), replays a chat conversation through the SSE endpoint, checks that
 cancellation is refused once an order is on the road, checks that one user cannot read

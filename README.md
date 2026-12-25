@@ -28,7 +28,7 @@ cp .env.example .env      # nothing in it is required for a local run
 npm start                 # http://localhost:3000
 ```
 
-`npm test` runs 54 tests: guardrail units, API integration, agent behaviour (two separate
+`npm test` runs 55 tests: guardrail units, API integration, agent behaviour (two separate
 yeses before an order, refusal of an unsafe named dish, injection never producing an order,
 "make it two") an MCP client that speaks the real Streamable HTTP protocol, auth (expiry, rotation, rate limits), and a whole-flow suite that walks search to
 delivery over HTTP, replays a chat conversation, checks cancellation rules and runs the
@@ -80,12 +80,13 @@ The eight tools appear with typed schemas. `preview_order` returns a confirmatio
 | --- | --- | --- |
 | M1 | Auth + profile: address, diet (veg/jain/eggetarian/nonveg), allergens, default budget; every cart and order scoped to one user | Done |
 | M2 | Commerce API: filters (cuisine, veg, price, rating, ETA = prep + travel), menus, carts, lifecycle PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED, closed restaurants refuse orders | Done |
-| M3 | MCP server: Streamable HTTP at `/mcp`, per-user bearer token, typed schemas, verified with a real MCP client, `place_order` fails without a valid unexpired confirmation id | Done |
+| M3 | MCP server: Streamable HTTP at `/mcp`, per-user bearer token, typed schemas, verified with a real MCP client, `place_order` fails without a valid unexpired confirmation id and accepts an idempotency key for safe retries | Done |
 | M4 | Genie agent: natural language ordering, multi-turn edits ("make it two", "remove the coffee", "swap the paneer"), one clarifying question when ambiguous, always previews, orders only after a yes | Done |
 | M5 | Guardrails in code: allergen dishes never added, diet never broken, a stated budget or delivery time is never exceeded silently, a total above ₹2000 needs a second confirmation, instructions hidden in restaurant data are stripped and ignored | Done |
 | M6 | Evals: all 40 sample intents end to end with task success, constraint violations, tool calls, latency and cost | Done |
 | M7 | Token expiry (7 days by default) with `POST /api/token/rotate`, and per-token rate limits on the API, MCP and chat, with `Retry-After` and `X-RateLimit-*` headers | Done |
 | M8 | Postgres persistence behind the same store interface: carts, orders, users and confirmations survive a restart or redeploy (live on Neon) | Done |
+| M12 | Idempotent `place_order`: send `idempotency_key` (or an `Idempotency-Key` header) and a retry returns the original order instead of placing a second one; the response says `idempotent_replay: true` | Done |
 | M11 | Rate-limit windows in a shared store: the limits live in Postgres, so a second instance or a restarted process enforces the same window (`limits.shared_store` in `/api/health`) | Done |
 | M10 | Reads served from Postgres, not only writes: every request resolves its token, cart and order from the database, and a mutating request answers only after its write lands | Done |
 | M9 | "Why" surface: every search records what it dropped and why (diet, allergen, budget, ETA, closed, spice), the answer says it in one line, and `GET /api/why` returns it as data | Done |

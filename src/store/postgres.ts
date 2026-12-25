@@ -83,6 +83,6 @@ export async function connectPostgres(pool: Queryable): Promise<PostgresSink> {
 /** Creates a pool from a connection string. Kept separate so tests can inject one. */
 export async function poolFromUrl(url: string): Promise<Queryable & { end: () => Promise<void> }> {
   const { default: pg } = await import('pg');
-  const pool = new pg.Pool({ connectionString: url, max: 4, ssl: url.includes('sslmode=require') ? { rejectUnauthorized: false } : undefined });
+  const pool = new pg.Pool({ connectionString: url, max: 10, ssl: url.includes('sslmode=require') ? { rejectUnauthorized: false } : undefined });
   return pool as unknown as Queryable & { end: () => Promise<void> };
 }

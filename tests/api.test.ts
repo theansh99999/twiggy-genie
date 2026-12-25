@@ -253,3 +253,42 @@ test('/api/why explains what the last search dropped, and 404s before any search
   }
   assert.match(why.why.summary, /\d+ (not|with|over)/);
 });
+
+test('an idempotency key makes a retried place_order return the same order, not a second one', async () => {
+  const user = await mintUser(server.baseUrl, { diet: 'veg', allergens: ['peanut'], city: 'Bengaluru', budget: 600 });
+  const headers = { ...authHeaders(user.token), 'content-type': 'application/json' };
+  const restaurant = findRestaurant('Bengaluru', (r) => r.is_open);
+  const dish = findDish('Bengaluru', (d, r) => r.id === restaurant.id && d.veg_type === 'veg' && d.allergens.length === 0);
+  await fetch(`${server.baseUrl}/api/cart`, { method: 'POST', headers, body: JSON.stringify({ dish_id: dish.id, quantity: 1 }) });
+  const preview = await json(await fetch(`${server.baseUrl}/api/orders/preview`, { method: 'POST', headers }));
+
+  const first = await fetch(`${server.baseUrl}/api/orders`, {
+    method: 'POST',
+    headers: { ...headers, 'idempotency-key': 'retry-me-1' },
+    body: JSON.stringify({ confirmation_id: preview.confirmation_id }),
+  });
+  assert.equal(first.status, 201);
+  const placed = await json(first);
+  assert.equal(placed.idempotent_replay, false);
+
+  const retry = await fetch(`${server.baseUrl}/api/orders`, {
+    method: 'POST',
+    headers: { ...headers, 'idempotency-key': 'retry-me-1' },
+    body: JSON.stringify({ confirmation_id: preview.confirmation_id }),
+  });
+  assert.equal(retry.status, 201, 'a retry is answered, not refused');
+  const replayed = await json(retry);
+  assert.equal(replayed.idempotent_replay, true);
+  assert.equal(replayed.order_id, placed.order_id, 'the retry returns the original order');
+
+  const orders = await json(await fetch(`${server.baseUrl}/api/orders`, { headers }));
+  assert.equal(orders.orders.length, 1, 'exactly one order exists');
+
+  const noKey = await fetch(`${server.baseUrl}/api/orders`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ confirmation_id: preview.confirmation_id }),
+  });
+  assert.equal(noKey.status, 409);
+  assert.equal((await json(noKey)).error, 'CONFIRMATION_USED');
+});

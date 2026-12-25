@@ -187,6 +187,10 @@ export function buildMcpServer(user: UserProfile): McpServer {
       inputSchema: {
         confirmation_id: z.string().describe('The confirmation id returned by preview_order.'),
         confirm_total_over_2000: z.boolean().optional().describe('Set true only after the user explicitly confirmed a total above ₹2000.'),
+        idempotency_key: z
+          .string()
+          .optional()
+          .describe('Optional retry-safe key (1-64 chars). Send the same key when retrying a place_order call; a retry returns the original order instead of placing a second one.'),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
@@ -196,6 +200,7 @@ export function buildMcpServer(user: UserProfile): McpServer {
         return ok({
           order_id: order.id,
           status: order.status,
+          idempotent_replay: order.replayed === true,
           restaurant: { id: order.restaurant_id, name: order.restaurant_name },
           items: order.items.map((i) => ({ dish_id: i.dish_id, name: i.name, qty: i.qty, line_total: i.unit_price * i.qty })),
           totals: order.totals,

@@ -116,6 +116,8 @@ export interface Order {
   updated_at: string;
   timeline: OrderEvent[];
   confirmation_id: string;
+  /** Set when the client sent an idempotency key, so a retry returns this order instead of a second one. */
+  idempotency_key?: string;
   delivery_address: Address;
   cancelled_reason?: string;
   /** Internal: when the simulator should move this order to its next stage. */

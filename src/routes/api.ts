@@ -312,7 +312,11 @@ export function apiRouter(): Router {
 
   router.post('/orders', requireUser, async (req, res) => {
     const parsed = z
-      .object({ confirmation_id: z.string().optional(), confirm_total_over_2000: z.boolean().optional() })
+      .object({
+        confirmation_id: z.string().optional(),
+        confirm_total_over_2000: z.boolean().optional(),
+        idempotency_key: z.string().optional(),
+      })
       .safeParse(req.body ?? {});
     if (!parsed.success) {
       res.status(400).json({ error: 'INVALID_BODY', issues: parsed.error.issues });
@@ -321,10 +325,15 @@ export function apiRouter(): Router {
     try {
       // The confirmation must be the one the database holds, not a cached copy.
       if (parsed.data.confirmation_id) await refreshConfirmation(parsed.data.confirmation_id);
-      const order = placeOrder(req.user!, parsed.data);
+      const headerKey = req.header('idempotency-key')?.trim();
+      const order = placeOrder(req.user!, {
+        ...parsed.data,
+        idempotency_key: parsed.data.idempotency_key ?? (headerKey || undefined),
+      });
       res.status(201).json({
         order_id: order.id,
         status: order.status,
+        idempotent_replay: order.replayed === true,
         restaurant: { id: order.restaurant_id, name: order.restaurant_name },
         items: order.items,
         totals: order.totals,
@@ -421,6 +430,7 @@ const STATUS_BY_CODE: Record<string, number> = {
   HIGH_VALUE_CONFIRMATION_REQUIRED: 428,
   ORDER_NOT_CANCELLABLE: 409,
   INVALID_QUANTITY: 400,
+  INVALID_IDEMPOTENCY_KEY: 400,
   CITY_NOT_SERVED: 400,
 };
 

@@ -53,6 +53,7 @@ export type ErrorCode =
   | 'ORDER_NOT_FOUND'
   | 'ORDER_NOT_CANCELLABLE'
   | 'INVALID_QUANTITY'
+  | 'INVALID_IDEMPOTENCY_KEY'
   | 'CITY_NOT_SERVED';
 
 export class CommerceError extends Error {
@@ -668,8 +669,18 @@ export function previewOrder(profile: UserProfile, opts: { stated_budget?: numbe
 
 export function placeOrder(
   profile: UserProfile,
-  input: { confirmation_id?: string; confirm_total_over_2000?: boolean },
-): Order {
+  input: { confirmation_id?: string; confirm_total_over_2000?: boolean; idempotency_key?: string },
+): Order & { replayed?: boolean } {
+  const key = input.idempotency_key?.trim();
+  if (key !== undefined) {
+    if (key.length === 0 || key.length > 64) {
+      throw new CommerceError('INVALID_IDEMPOTENCY_KEY', 'idempotency_key must be 1 to 64 characters.');
+    }
+    // A retry must not become a second order. This is checked before the confirmation,
+    // because the confirmation is single-use and the first attempt already spent it.
+    const previous = store.orderByIdempotencyKey(profile.id, key);
+    if (previous) return { ...previous, replayed: true };
+  }
   if (!input.confirmation_id) {
     throw new CommerceError(
       'CONFIRMATION_REQUIRED',
@@ -723,6 +734,7 @@ export function placeOrder(
     updated_at: now.toISOString(),
     timeline,
     confirmation_id: confirmation.id,
+    ...(key ? { idempotency_key: key } : {}),
     delivery_address: profile.address,
     next_stage_at: new Date(now.getTime() + stageDurationSeconds() * 1000).toISOString(),
   };
