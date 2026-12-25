@@ -45,6 +45,8 @@ interface Session {
   awaiting?: { confirmation_id: string; total: number; high_value: boolean };
   /** The budget the user last named in words; previews are measured against it. */
   statedBudget?: number;
+  /** Allergens the user named in the chat, kept for the rest of the conversation. */
+  statedAllergens?: string[];
   /** A concrete option the agent offered when the exact request had no safe match. */
   pendingSuggestion?: { dish_id: string; restaurant_id: string; label: string };
   lastRestaurantId?: string;
@@ -95,6 +97,16 @@ export class Genie {
     // A budget stays stated for the rest of the conversation, so the follow-up
     // "yes" still gets a preview measured against it.
     if (parsed.budget !== undefined) this.session.statedBudget = parsed.budget;
+    // An allergen named in the chat ("no peanuts") is enforced for the rest of the
+    // conversation, not only while it is in the profile.
+    if (parsed.allergens.length > 0) {
+      this.session.statedAllergens = Array.from(new Set([...(this.session.statedAllergens ?? []), ...parsed.allergens]));
+    }
+
+    const savedProfile = this.profile;
+    if (this.session.statedAllergens?.length) {
+      this.profile = { ...this.profile, allergens: Array.from(new Set([...this.profile.allergens, ...this.session.statedAllergens])) };
+    }
 
     try {
       if (parsed.intent === 'greeting') {
@@ -155,6 +167,8 @@ export class Genie {
     } catch (error) {
       yield { type: 'text', text: this.explain(error) };
       yield { type: 'done' };
+    } finally {
+      this.profile = savedProfile;
     }
   }
 

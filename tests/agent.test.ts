@@ -103,3 +103,15 @@ test('preview reports an over-budget total against the budget the user stated', 
   assert.ok((preview.budget_context?.over_by ?? 0) > 0);
   assert.equal(preview.budget_context?.stated_budget, 200);
 });
+
+test('an allergen named in the chat is enforced for that conversation only', async () => {
+  const profile = user('nonveg', [], 'Mumbai', 600);
+  const genie = new Genie(profile);
+  const events = await say(genie, 'chicken biryani for two, no dairy');
+  const cart = events.find((e) => e.type === 'cart');
+  assert.ok(cart && cart.type === 'cart', 'expected a cart');
+  for (const item of (cart.cart as any).items) {
+    assert.equal((item.allergens as string[]).includes('dairy'), false, `${item.name} contains dairy`);
+  }
+  assert.deepEqual(profile.allergens, [], 'the stored profile must not be rewritten by a chat message');
+});
