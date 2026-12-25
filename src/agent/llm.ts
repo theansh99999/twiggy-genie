@@ -34,10 +34,10 @@ const FALLBACK_MODEL = 'gemini-flash-lite-latest';
  */
 export function resolvedModel(): string {
   const configured = (process.env.GEMINI_MODEL ?? '').trim();
-  const looksValid =
-    /^gemini-[a-z0-9][a-z0-9.\-]{1,30}$/.test(configured) &&
-    // a doubled paste ("gemini-3-flash-preview3-flash-preview") is not a model name
-    (configured.match(/gemini-/g) ?? []).length === 1;
+  // Real model ids are short. A doubled paste ("gemini-3-flash-preview3-flash-preview")
+  // is long and repeats itself, so length plus a repeat check is enough to reject it.
+  const duplicated = configured.slice(0, 12).length > 0 && configured.slice(12).includes(configured.slice(0, 12));
+  const looksValid = /^gemini-[a-z0-9][a-z0-9.\-]{1,28}$/.test(configured) && configured.length <= 30 && !duplicated;
   return looksValid ? configured : 'gemini-3-flash-preview';
 }
 
