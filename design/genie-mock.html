@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Twiggy Genie — design mock</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#1c1917;--muted:#78716c;--bg:#faf7f2;--card:#fff;--line:#ece7e0;--amber:#e07a1f;--amber-soft:#fdf1e3;--teal:#0f766e;--teal-soft:#e6f4f1}
+body{font-family:-apple-system,"Segoe UI",Inter,Roboto,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+.app{display:grid;grid-template-columns:1fr 400px;grid-template-rows:68px 1fr;height:100vh;max-width:1440px;margin:0 auto;background:var(--bg)}
+header{grid-column:1/3;display:flex;align-items:center;gap:18px;padding:0 26px;border-bottom:1px solid var(--line);background:#fff}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;letter-spacing:-.2px}
+.mark{width:30px;height:30px;border-radius:9px;background:var(--amber);display:grid;place-items:center;color:#fff;font-size:16px}
+.logo small{font-weight:500;color:var(--muted);font-size:13px;margin-left:2px}
+.spacer{flex:1}
+.pill{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:13px;color:#44403c;background:#fff}
+.dot{width:7px;height:7px;border-radius:50%;background:#16a34a}
+.dot.amber{background:var(--amber)}
+.prof{background:var(--amber-soft);border-color:#f6d9b8;color:#8a4b0c;font-weight:600}
+main{padding:22px 26px 0;overflow:hidden;display:flex;flex-direction:column}
+.day{text-align:center;font-size:12px;color:var(--muted);margin-bottom:16px}
+.msg{display:flex;gap:12px;margin-bottom:20px;max-width:660px}
+.who{width:30px;height:30px;border-radius:9px;flex:0 0 30px;display:grid;place-items:center;font-size:12px;font-weight:700}
+.me{background:#e7e5e4;color:#57534e}
+.ai{background:var(--ink);color:#fff}
+.bubble{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 15px;font-size:14.5px;line-height:1.5}
+.bubble.plain{background:#f1ede7;border-color:#e8e2da}
+.tools{display:flex;flex-direction:column;gap:8px;margin:10px 0 12px}
+.tool{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:11px;padding:9px 12px;font-size:13px}
+.tool .name{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;color:var(--teal);background:var(--teal-soft);padding:3px 7px;border-radius:6px}
+.tool .res{color:var(--muted)}
+.tool .tick{margin-left:auto;color:#16a34a;font-size:12px;font-weight:600}
+.preview{border:1px solid var(--line);border-radius:14px;background:#fff;overflow:hidden;margin-top:4px}
+.pv-head{display:flex;align-items:center;gap:8px;padding:11px 14px;background:#fcfaf7;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.pv-body{padding:12px 14px;font-size:14px}
+.row{display:flex;justify-content:space-between;padding:4px 0;color:#44403c}
+.row.tot{border-top:1px dashed var(--line);margin-top:8px;padding-top:9px;font-weight:700;color:var(--ink)}
+.checks{display:flex;gap:6px;flex-wrap:wrap;margin-top:11px}
+.chk{font-size:11.5px;background:var(--teal-soft);color:#0b5f59;border-radius:999px;padding:4px 9px;font-weight:600}
+.pv-actions{display:flex;gap:8px;padding:0 14px 14px}
+.btn{border:0;border-radius:10px;padding:9px 15px;font-size:13.5px;font-weight:600;cursor:pointer}
+.btn.p{background:var(--ink);color:#fff}
+.btn.s{background:#fff;border:1px solid var(--line);color:#44403c}
+.composer{margin:auto -26px 0;padding:16px 26px 20px;border-top:1px solid var(--line);background:linear-gradient(#faf7f2,rgba(250,247,242,.6))}
+.input{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e0dad2;border-radius:14px;padding:13px 15px;font-size:14px;color:#a8a29e;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+.input .send{margin-left:auto;background:var(--amber);color:#fff;border-radius:9px;width:30px;height:30px;display:grid;place-items:center;font-size:14px}
+aside{border-left:1px solid var(--line);background:#fff;display:flex;flex-direction:column}
+.cart-h{padding:18px 20px 14px;border-bottom:1px solid var(--line)}
+.cart-h h2{font-size:15px;display:flex;align-items:center;gap:8px}
+.badge{background:var(--amber-soft);color:#8a4b0c;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 8px}
+.cart-h p{font-size:12.5px;color:var(--muted);margin-top:5px}
+.items{padding:6px 20px 0;flex:0 0 auto}
+.sugg-h{font-size:11.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);margin:16px 0 2px}
+.item{display:flex;gap:11px;padding:13px 0;border-bottom:1px solid #f4f0ea}
+.thumb{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,#fde8cd,#f7cfa4);display:grid;place-items:center;font-size:18px;flex:0 0 44px}
+.item .nm{font-size:13.5px;font-weight:600}
+.item .sub{font-size:12px;color:var(--muted);margin-top:3px}
+.qty{margin-left:auto;text-align:right;font-size:13px;font-weight:600}
+.stepper{display:flex;align-items:center;gap:7px;margin-top:6px;border:1px solid var(--line);border-radius:8px;padding:2px 6px;font-size:12px;color:#44403c}
+.sum{padding:14px 20px;border-top:1px solid var(--line);background:#fcfaf7}
+.sum .row{font-size:13px;color:#57534e}
+.sum .row.tot{font-size:15px}
+.place{margin:12px 20px 8px;background:var(--ink);color:#fff;border:0;border-radius:12px;padding:14px;font-size:14.5px;font-weight:700;width:calc(100% - 40px)}
+.note{margin:0 20px 16px;font-size:11.5px;color:var(--muted);text-align:center;line-height:1.45}
+.mcp{margin:0 20px 20px;border:1px dashed #e0dad2;border-radius:12px;padding:11px 12px;font-size:11.5px;color:var(--muted);line-height:1.5}
+.mcp b{color:#44403c;font-family:ui-monospace,Menlo,monospace;font-size:11px}
+</style></head><body>
+<div class="app">
+  <header>
+    <div class="logo"><div class="mark"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0Z" stroke="#fff" stroke-width="2"/><path d="M12 4v16" stroke="#fff" stroke-width="2"/><path d="M12 12h8" stroke="#fff" stroke-width="2"/></svg></div>twiggy <small>genie</small></div>
+    <div class="pill"><span class="dot"></span> Bengaluru</div>
+    <div class="pill prof">Veg · no peanuts · ₹300</div>
+    <div class="spacer"></div>
+    <div class="pill"><span class="dot"></span> MCP live</div>
+    <div class="pill">Connect Claude ↗</div>
+  </header>
+
+  <main>
+    <div class="day">Today · 11:14 AM</div>
+
+    <div class="msg"><div class="who me">AK</div><div class="bubble plain">order something spicy under 300 that arrives in 30 minutes, no peanuts, I'm vegetarian</div></div>
+
+    <div class="msg"><div class="who ai"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0Z" stroke="#fff" stroke-width="2.2"/><path d="M12 4v16M12 12h8" stroke="#fff" stroke-width="2.2"/></svg></div>
+      <div style="flex:1">
+        <div class="tools">
+          <div class="tool"><span class="name">search_restaurants</span><span class="res">spicy · veg · ≤30 min · Bengaluru</span><span class="tick">14 found</span></div>
+          <div class="tool"><span class="name">get_menu</span><span class="res">Chaat Hub 1 · 25 dishes</span><span class="tick">6 match</span></div>
+          <div class="tool"><span class="name">add_to_cart</span><span class="res">Mysore Masala Dosa ×1</span><span class="tick">₹243</span></div>
+        </div>
+        <div class="bubble">Chaat Hub 1 has a spicy veg dosa at ₹243 with a 24 min ETA. Peanut-free and inside your ₹300. Want me to place it?</div>
+        <div class="preview">
+          <div class="pv-head">Order preview · GEN-7K2Q</div>
+          <div class="pv-body">
+            <div class="row"><span>Mysore Masala Dosa ×1</span><span>₹214</span></div>
+            <div class="row"><span>Delivery fee</span><span>₹29</span></div>
+            <div class="row tot"><span>Total</span><span>₹243</span></div>
+            <div class="checks"><span class="chk">veg ✓</span><span class="chk">peanut-free ✓</span><span class="chk">under ₹300 ✓</span><span class="chk">24 min ✓</span></div>
+          </div>
+          <div class="pv-actions"><button class="btn p">Place order</button><button class="btn s">Change something</button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="composer"><div class="input">Ask Genie for anything · "make it two", "swap the paneer"<span class="send"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 19V5M12 5l-6 6M12 5l6 6" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div></div>
+  </main>
+
+  <aside>
+    <div class="cart-h"><h2>Your cart <span class="badge">1 item</span></h2><p>Chaat Hub 1 · South Indian · 24 min</p></div>
+    <div class="items">
+      <div class="item"><div class="thumb"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 11h16a8 8 0 0 1-16 0Z" stroke="#b45309" stroke-width="1.8"/><path d="M8 8c0-1.5 1-2 1-3.5M12 8c0-1.5 1-2 1-3.5M16 8c0-1.5 1-2 1-3.5" stroke="#b45309" stroke-width="1.6" stroke-linecap="round"/></svg></div><div><div class="nm">Mysore Masala Dosa</div><div class="sub">spice 4 · veg · no peanuts</div></div><div class="qty">₹214<div class="stepper">− 1 +</div></div></div>
+      <div class="sugg-h">Add with it</div>
+      <div class="item"><div class="thumb"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 7h12l-1.2 12.2a2 2 0 0 1-2 1.8H9.2a2 2 0 0 1-2-1.8L6 7Z" stroke="#b45309" stroke-width="1.8"/><path d="M9 7a3 3 0 0 1 6 0" stroke="#b45309" stroke-width="1.8"/></svg></div><div><div class="nm">Filter Coffee</div><div class="sub">veg · no peanuts · 4 min</div></div><div class="qty">₹60<div class="stepper" style="justify-content:center">+</div></div></div>
+      <div class="item" style="border-bottom:0"><div class="thumb"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="#b45309" stroke-width="1.8"/><path d="M8 12h8M12 8v8" stroke="#b45309" stroke-width="1.6"/></svg></div><div><div class="nm">Rava Kesari</div><div class="sub">veg · no peanuts · 8 min</div></div><div class="qty">₹95<div class="stepper" style="justify-content:center">+</div></div></div>
+    </div>
+    <div class="sum">
+      <div class="row"><span>Item total</span><span>₹214</span></div>
+      <div class="row"><span>Delivery</span><span>₹29</span></div>
+      <div class="row tot"><span>Total</span><span>₹243</span></div>
+    </div>
+    <button class="place">Place order</button>
+    <div class="note">Genie asks before every order. Nothing is placed without a confirmation.</div>
+    <div class="mcp"><b>POST /mcp</b> · 8 tools · bearer token per user<br>Works from Claude, ChatGPT, Gemini or this chat.</div>
+  </aside>
+</div>
+</body></html>

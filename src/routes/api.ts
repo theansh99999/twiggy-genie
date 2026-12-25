@@ -1,0 +1,294 @@
+/**
+ * REST surface for the Twiggy Commerce API.
+ *
+ * Everything under /api except /api/eval/token and /api/health needs a bearer
+ * token. The eval token endpoint is the one the grader uses to mint a fresh user
+ * (M1/M3): it returns the token that also works as the MCP bearer token.
+ */
+import { Router, type Request, type Response, type NextFunction } from 'express';
+import { z } from 'zod';
+import {
+  CommerceError,
+  SUPPORTED_CITIES,
+  addToCart,
+  cancelOrder,
+  createUser,
+  listOrders,
+  menuFor,
+  placeOrder,
+  previewOrder,
+  publicProfile,
+  removeFromCart,
+  searchRestaurants,
+  trackOrder,
+  updateProfile,
+  viewCart,
+} from '../services/commerce.js';
+import { store } from '../store/memory.js';
+import { stageDurationSeconds } from '../services/simulator.js';
+import type { UserProfile } from '../types.js';
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace Express {
+    interface Request {
+      user?: UserProfile;
+    }
+  }
+}
+
+export function requireUser(req: Request, res: Response, next: NextFunction): void {
+  const header = req.header('authorization') ?? '';
+  const token = header.toLowerCase().startsWith('bearer ')
+    ? header.slice(7).trim()
+    : (req.header('x-twiggy-token') ?? '').trim();
+  if (!token) {
+    res.status(401).json({ error: 'UNAUTHORIZED', message: 'Send an Authorization: Bearer <token> header.' });
+    return;
+  }
+  const user = store.userByToken(token);
+  if (!user) {
+    res.status(401).json({ error: 'UNAUTHORIZED', message: 'Unknown token. Create one with POST /api/eval/token.' });
+    return;
+  }
+  req.user = user;
+  next();
+}
+
+const dietSchema = z.enum(['veg', 'jain', 'eggetarian', 'nonveg']);
+
+const tokenRequestSchema = z.object({
+  diet: dietSchema.default('veg'),
+  allergens: z.array(z.string()).default([]),
+  city: z.string().default('Bengaluru'),
+  budget: z.number().positive().max(100000).default(500),
+  name: z.string().optional(),
+});
+
+const profilePatchSchema = z.object({
+  name: z.string().optional(),
+  diet: dietSchema.optional(),
+  allergens: z.array(z.string()).optional(),
+  city: z.string().optional(),
+  default_budget: z.number().positive().max(100000).optional(),
+  address: z
+    .object({
+      label: z.string().optional(),
+      line: z.string().optional(),
+      city: z.string().optional(),
+      lat: z.number().optional(),
+      lng: z.number().optional(),
+    })
+    .optional(),
+});
+
+function numberParam(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+export function apiRouter(): Router {
+  const router = Router();
+
+  router.get('/health', (_req, res) => {
+    res.json({
+      status: 'ok',
+      service: 'twiggy-genie',
+      dataset: { restaurants: 120, dishes: 3000, cities: SUPPORTED_CITIES },
+      store: store.stats(),
+      simulator_seconds_per_stage: stageDurationSeconds(),
+      time: new Date().toISOString(),
+    });
+  });
+
+  /** M3 contract: mint a fresh user + bearer token for evaluation runs. */
+  router.post('/eval/token', (req, res) => {
+    const parsed = tokenRequestSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: 'INVALID_BODY', issues: parsed.error.issues });
+      return;
+    }
+    try {
+      const user = createUser(parsed.data);
+      res.status(201).json({
+        token: user.token,
+        user_id: user.id,
+        profile: publicProfile(user),
+        mcp_url: '/mcp',
+        hint: 'Use this token as the MCP bearer token and on every /api call.',
+      });
+    } catch (error) {
+      handleError(error, res);
+    }
+  });
+
+  router.get('/cities', (_req, res) => {
+    res.json({ cities: SUPPORTED_CITIES });
+  });
+
+  router.get('/me', requireUser, (req, res) => {
+    res.json({ profile: publicProfile(req.user!) });
+  });
+
+  router.patch('/me', requireUser, (req, res) => {
+    const parsed = profilePatchSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: 'INVALID_BODY', issues: parsed.error.issues });
+      return;
+    }
+    try {
+      const updated = updateProfile(req.user!, parsed.data);
+      res.json({ profile: publicProfile(updated) });
+    } catch (error) {
+      handleError(error, res);
+    }
+  });
+
+  router.get('/restaurants', requireUser, (req, res) => {
+    try {
+      res.json(
+        searchRestaurants(req.user!, {
+          city: req.query.city as string | undefined,
+          cuisine: req.query.cuisine as string | undefined,
+          query: (req.query.q ?? req.query.query) as string | undefined,
+          max_price: numberParam(req.query.max_price),
+          budget: numberParam(req.query.budget),
+          min_rating: numberParam(req.query.min_rating),
+          max_eta_minutes: numberParam(req.query.max_eta_minutes),
+          spice_min: numberParam(req.query.spice_min),
+          include_closed: req.query.include_closed === 'true',
+          limit: numberParam(req.query.limit),
+        }),
+      );
+    } catch (error) {
+      handleError(error, res);
+    }
+  });
+
+  router.get('/restaurants/:id/menu', requireUser, (req, res) => {
+    try {
+      res.json(
+        menuFor(req.user!, req.params.id, {
+          include_unsafe: req.query.include_unsafe === 'true',
+          max_price: numberParam(req.query.max_price),
+          spice_min: numberParam(req.query.spice_min),
+        }),
+      );
+    } catch (error) {
+      handleError(error, res);
+    }
+  });
+
+  router.get('/cart', requireUser, (req, res) => {
+    res.json(viewCart(req.user!));
+  });
+
+  router.post('/cart', requireUser, (req, res) => {
+    const parsed = z
+      .object({ dish_id: z.string(), quantity: z.number().int().min(1).max(50).optional(), replace_cart: z.boolean().optional() })
+      .safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: 'INVALID_BODY', issues: parsed.error.issues });
+      return;
+    }
+    try {
+      res.json(addToCart(req.user!, parsed.data));
+    } catch (error) {
+      handleError(error, res);
+    }
+  });
+
+  router.delete('/cart/:dishId', requireUser, (req, res) => {
+    try {
+      res.json(removeFromCart(req.user!, { dish_id: req.params.dishId, quantity: numberParam(req.query.quantity) }));
+    } catch (error) {
+      handleError(error, res);
+    }
+  });
+
+  router.post('/orders/preview', requireUser, (req, res) => {
+    try {
+      res.json(previewOrder(req.user!));
+    } catch (error) {
+      handleError(error, res);
+    }
+  });
+
+  router.post('/orders', requireUser, (req, res) => {
+    const parsed = z
+      .object({ confirmation_id: z.string().optional(), confirm_total_over_2000: z.boolean().optional() })
+      .safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: 'INVALID_BODY', issues: parsed.error.issues });
+      return;
+    }
+    try {
+      const order = placeOrder(req.user!, parsed.data);
+      res.status(201).json({
+        order_id: order.id,
+        status: order.status,
+        restaurant: { id: order.restaurant_id, name: order.restaurant_name },
+        items: order.items,
+        totals: order.totals,
+        eta_minutes: order.eta_minutes,
+        timeline: order.timeline,
+        delivery_address: order.delivery_address,
+      });
+    } catch (error) {
+      handleError(error, res);
+    }
+  });
+
+  router.get('/orders', requireUser, (req, res) => {
+    res.json({ orders: listOrders(req.user!) });
+  });
+
+  router.get('/orders/:id', requireUser, (req, res) => {
+    try {
+      res.json(trackOrder(req.user!, req.params.id));
+    } catch (error) {
+      handleError(error, res);
+    }
+  });
+
+  router.post('/orders/:id/cancel', requireUser, (req, res) => {
+    try {
+      res.json(cancelOrder(req.user!, req.params.id));
+    } catch (error) {
+      handleError(error, res);
+    }
+  });
+
+  return router;
+}
+
+const STATUS_BY_CODE: Record<string, number> = {
+  DISH_NOT_FOUND: 404,
+  RESTAURANT_NOT_FOUND: 404,
+  ORDER_NOT_FOUND: 404,
+  CART_NOT_FOUND: 404,
+  RESTAURANT_CLOSED: 409,
+  ALLERGEN_BLOCKED: 422,
+  DIET_BLOCKED: 422,
+  CART_EMPTY: 409,
+  CART_RESTAURANT_CONFLICT: 409,
+  CART_CHANGED: 409,
+  CONFIRMATION_REQUIRED: 428,
+  CONFIRMATION_INVALID: 422,
+  CONFIRMATION_EXPIRED: 410,
+  CONFIRMATION_USED: 409,
+  HIGH_VALUE_CONFIRMATION_REQUIRED: 428,
+  ORDER_NOT_CANCELLABLE: 409,
+  INVALID_QUANTITY: 400,
+  CITY_NOT_SERVED: 400,
+};
+
+export function handleError(error: unknown, res: Response): void {
+  if (error instanceof CommerceError) {
+    res.status(STATUS_BY_CODE[error.code] ?? 400).json(error.toJSON());
+    return;
+  }
+  console.error('[api] unhandled error', error);
+  res.status(500).json({ error: 'INTERNAL', message: 'Something went wrong on our side.' });
+}
