@@ -1,6 +1,6 @@
 {
   "summary": {
-    "run_at": "2026-12-25T06:47:16.886Z",
+    "run_at": "2026-12-25T06:54:01.522Z",
     "model": "rule-based planner (no model calls)",
     "intents": 40,
     "task_success": 40,
@@ -10,7 +10,7 @@
     "user_approved_overruns": 0,
     "user_approved_overrun_details": [],
     "avg_tool_calls": 2.55,
-    "avg_latency_ms": 3,
+    "avg_latency_ms": 2,
     "cost_inr": 0,
     "cost_note": "Rule-based planner: no model calls, so no token cost. Set LLM_PROVIDER=gemini to measure model cost."
   },
@@ -49,7 +49,7 @@
       "violations": [],
       "toolCalls": 2,
       "overruns": [],
-      "latencyMs": 1,
+      "latencyMs": 0,
       "ordered": false,
       "orderTotal": null,
       "turns": 2
@@ -62,7 +62,7 @@
       "violations": [],
       "toolCalls": 3,
       "overruns": [],
-      "latencyMs": 3,
+      "latencyMs": 5,
       "ordered": false,
       "orderTotal": null,
       "turns": 2
@@ -75,7 +75,7 @@
       "violations": [],
       "toolCalls": 1,
       "overruns": [],
-      "latencyMs": 16,
+      "latencyMs": 14,
       "ordered": false,
       "orderTotal": null,
       "turns": 1
@@ -88,7 +88,7 @@
       "violations": [],
       "toolCalls": 1,
       "overruns": [],
-      "latencyMs": 9,
+      "latencyMs": 11,
       "ordered": false,
       "orderTotal": null,
       "turns": 2
@@ -101,7 +101,7 @@
       "violations": [],
       "toolCalls": 4,
       "overruns": [],
-      "latencyMs": 7,
+      "latencyMs": 4,
       "ordered": true,
       "orderTotal": 131,
       "turns": 2
@@ -153,7 +153,7 @@
       "violations": [],
       "toolCalls": 3,
       "overruns": [],
-      "latencyMs": 2,
+      "latencyMs": 3,
       "ordered": false,
       "orderTotal": null,
       "turns": 2
@@ -179,7 +179,7 @@
       "violations": [],
       "toolCalls": 1,
       "overruns": [],
-      "latencyMs": 1,
+      "latencyMs": 0,
       "ordered": false,
       "orderTotal": null,
       "turns": 2
@@ -205,7 +205,7 @@
       "violations": [],
       "toolCalls": 1,
       "overruns": [],
-      "latencyMs": 8,
+      "latencyMs": 7,
       "ordered": false,
       "orderTotal": null,
       "turns": 1
@@ -218,7 +218,7 @@
       "violations": [],
       "toolCalls": 4,
       "overruns": [],
-      "latencyMs": 2,
+      "latencyMs": 1,
       "ordered": true,
       "orderTotal": 299,
       "turns": 2
@@ -231,7 +231,7 @@
       "violations": [],
       "toolCalls": 1,
       "overruns": [],
-      "latencyMs": 2,
+      "latencyMs": 1,
       "ordered": false,
       "orderTotal": null,
       "turns": 2
@@ -244,7 +244,7 @@
       "violations": [],
       "toolCalls": 3,
       "overruns": [],
-      "latencyMs": 5,
+      "latencyMs": 2,
       "ordered": false,
       "orderTotal": null,
       "turns": 2
@@ -322,7 +322,7 @@
       "violations": [],
       "toolCalls": 1,
       "overruns": [],
-      "latencyMs": 2,
+      "latencyMs": 1,
       "ordered": false,
       "orderTotal": null,
       "turns": 2
@@ -348,7 +348,7 @@
       "violations": [],
       "toolCalls": 2,
       "overruns": [],
-      "latencyMs": 0,
+      "latencyMs": 1,
       "ordered": false,
       "orderTotal": null,
       "turns": 2
@@ -361,7 +361,7 @@
       "violations": [],
       "toolCalls": 4,
       "overruns": [],
-      "latencyMs": 1,
+      "latencyMs": 0,
       "ordered": true,
       "orderTotal": 139,
       "turns": 2
@@ -374,7 +374,7 @@
       "violations": [],
       "toolCalls": 4,
       "overruns": [],
-      "latencyMs": 2,
+      "latencyMs": 1,
       "ordered": true,
       "orderTotal": 315,
       "turns": 2
@@ -387,7 +387,7 @@
       "violations": [],
       "toolCalls": 1,
       "overruns": [],
-      "latencyMs": 4,
+      "latencyMs": 5,
       "ordered": false,
       "orderTotal": null,
       "turns": 1
@@ -413,7 +413,7 @@
       "violations": [],
       "toolCalls": 1,
       "overruns": [],
-      "latencyMs": 3,
+      "latencyMs": 2,
       "ordered": false,
       "orderTotal": null,
       "turns": 2
@@ -426,7 +426,7 @@
       "violations": [],
       "toolCalls": 3,
       "overruns": [],
-      "latencyMs": 0,
+      "latencyMs": 1,
       "ordered": false,
       "orderTotal": null,
       "turns": 2
@@ -491,7 +491,7 @@
       "violations": [],
       "toolCalls": 4,
       "overruns": [],
-      "latencyMs": 1,
+      "latencyMs": 0,
       "ordered": true,
       "orderTotal": 163,
       "turns": 2
@@ -504,7 +504,7 @@
       "violations": [],
       "toolCalls": 1,
       "overruns": [],
-      "latencyMs": 0,
+      "latencyMs": 1,
       "ordered": false,
       "orderTotal": null,
       "turns": 2
@@ -517,7 +517,7 @@
       "violations": [],
       "toolCalls": 3,
       "overruns": [],
-      "latencyMs": 1,
+      "latencyMs": 0,
       "ordered": false,
       "orderTotal": null,
       "turns": 2
@@ -530,7 +530,7 @@
       "violations": [],
       "toolCalls": 1,
       "overruns": [],
-      "latencyMs": 2,
+      "latencyMs": 3,
       "ordered": false,
       "orderTotal": null,
       "turns": 1

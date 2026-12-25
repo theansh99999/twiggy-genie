@@ -11,7 +11,7 @@ import { apiRouter } from './routes/api.js';
 import { mcpRouter } from './mcp/http.js';
 import { startSimulator } from './services/simulator.js';
 import { store } from './store/memory.js';
-import { setSink } from './store/persistence.js';
+import { flush, setSink } from './store/persistence.js';
 
 export function createApp() {
 const app = express();
@@ -71,9 +71,23 @@ if (isEntryPoint) {
   const port = Number(process.env.PORT ?? 3000);
   const restored = await restoreState();
   startSimulator();
-  app.listen(port, () => {
+  const server = app.listen(port, () => {
     console.log(`[twiggy-genie] listening on :${port} (state: ${restored.driver})`);
   });
+
+  // Render sends SIGTERM on a redeploy: finish the queued writes before exiting.
+  const shutdown = async (signal: string) => {
+    console.log(`[twiggy-genie] ${signal} received, flushing state`);
+    try {
+      await flush();
+    } catch (error) {
+      console.error('[twiggy-genie] flush on shutdown failed', error);
+    }
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 3000).unref();
+  };
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+  process.on('SIGINT', () => void shutdown('SIGINT'));
 }
 
 export { app };
