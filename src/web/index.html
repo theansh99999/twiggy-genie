@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Twiggy Genie — order food from any AI assistant</title>
+<meta name="description" content="Twiggy Genie: order food over MCP from Claude, ChatGPT, Gemini or the built-in chat. Diet and allergen rules enforced in code." />
+<link rel="stylesheet" href="/app.css" />
+</head>
+<body>
+<div class="app" id="app">
+  <header>
+    <div class="logo">
+      <span class="mark" aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0Z" stroke="#fff" stroke-width="2"/><path d="M12 4v16" stroke="#fff" stroke-width="2"/><path d="M12 12h8" stroke="#fff" stroke-width="2"/></svg>
+      </span>
+      twiggy <small>genie</small>
+    </div>
+    <button class="pill" id="city-pill" type="button" title="Change city">Bengaluru</button>
+    <button class="pill prof" id="profile-pill" type="button" title="Edit diet, allergens and budget">Veg · no peanuts · ₹300</button>
+    <div class="spacer"></div>
+    <div class="pill" id="mcp-pill"><span class="dot" id="mcp-dot"></span> MCP</div>
+    <button class="pill" id="connect-btn" type="button">Connect Claude ↗</button>
+  </header>
+
+  <main id="chat" aria-live="polite">
+    <div class="welcome" id="welcome">
+      <h1>Order food the way you talk.</h1>
+      <p>Say what you want in plain language. Genie searches Twiggy in your city, filters out anything that breaks your diet or hits an allergen, shows you the cart, and only orders after you say yes.</p>
+      <div class="examples">
+        <button type="button" class="example">order something spicy under 300 that arrives in 30 minutes, no peanuts, I'm vegetarian</button>
+        <button type="button" class="example">get me a light jain lunch</button>
+        <button type="button" class="example">chicken biryani for two</button>
+      </div>
+    </div>
+  </main>
+
+  <div class="composer">
+    <form class="input" id="composer">
+      <input id="message" autocomplete="off" placeholder='Ask Genie for anything · "make it two", "swap the paneer"' aria-label="Message Genie" />
+      <button class="send" type="submit" aria-label="Send">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 19V5M12 5l-6 6M12 5l6 6" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </form>
+  </div>
+
+  <aside>
+    <div class="cart-h">
+      <h2>Your cart <span class="badge" id="cart-count">0 items</span></h2>
+      <p id="cart-sub">Nothing yet. Ask Genie to find something.</p>
+    </div>
+    <div class="items" id="cart-items"></div>
+    <div class="sum" id="cart-sum" hidden>
+      <div class="row"><span>Item total</span><span id="sum-items">₹0</span></div>
+      <div class="row"><span>Delivery</span><span id="sum-delivery">₹0</span></div>
+      <div class="row tot"><span>Total</span><span id="sum-total">₹0</span></div>
+    </div>
+    <button class="place" id="place-btn" type="button" hidden>Place order</button>
+    <div class="note">Genie asks before every order. Nothing is placed without a confirmation.</div>
+    <div class="mcp"><b>POST /mcp</b> · 8 tools · bearer token per user<br />Works from Claude, ChatGPT, Gemini or this chat.</div>
+  </aside>
+</div>
+
+<div class="modal" id="onboard" hidden>
+  <div class="sheet">
+    <h2>Set up your Twiggy profile</h2>
+    <p class="muted">Genie keeps these rules on the server, so no AI can order around them.</p>
+    <label>City
+      <select id="f-city">
+        <option>Bengaluru</option><option>Mumbai</option><option>Delhi</option>
+        <option>Hyderabad</option><option>Chennai</option><option>Pune</option>
+      </select>
+    </label>
+    <label>Diet
+      <select id="f-diet">
+        <option value="veg">Vegetarian</option>
+        <option value="jain">Jain</option>
+        <option value="eggetarian">Eggetarian</option>
+        <option value="nonveg">Non-vegetarian</option>
+      </select>
+    </label>
+    <label>Allergens
+      <input id="f-allergens" placeholder="peanut, dairy, gluten" />
+    </label>
+    <label>Usual budget (₹)
+      <input id="f-budget" type="number" min="50" max="5000" value="300" />
+    </label>
+    <button class="primary" id="start-btn" type="button">Start ordering</button>
+  </div>
+</div>
+
+<div class="modal" id="connect" hidden>
+  <div class="sheet">
+    <h2>Connect from Claude or ChatGPT</h2>
+    <p class="muted">This is a remote MCP server over Streamable HTTP. Paste the URL, add the bearer token, and the eight Twiggy tools appear in the assistant.</p>
+    <pre id="mcp-snippet">Loading…</pre>
+    <button class="primary" id="copy-mcp" type="button">Copy token</button>
+    <button class="secondary" id="close-connect" type="button">Close</button>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

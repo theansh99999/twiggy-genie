@@ -86,7 +86,7 @@ const CITY_CENTERS: Record<string, { lat: number; lng: number }> = Object.fromEn
 );
 
 /** Delivery radius: nothing further than this is offered. */
-export const MAX_DELIVERY_KM = 13;
+export const MAX_DELIVERY_KM = 8;
 
 const ADDRESS_LINES = [
   'Flat 402, Sunrise Residency, 12th Main',

@@ -25,6 +25,7 @@ import {
   viewCart,
 } from '../services/commerce.js';
 import { store } from '../store/memory.js';
+import { Genie } from '../agent/genie.js';
 import { stageDurationSeconds } from '../services/simulator.js';
 import type { UserProfile } from '../types.js';
 
@@ -258,6 +259,36 @@ export function apiRouter(): Router {
     } catch (error) {
       handleError(error, res);
     }
+  });
+
+  /**
+   * Chat endpoint for the web app: Server-Sent Events, one JSON event per frame.
+   * The agent streams its text, its tool calls, cart updates, the preview and the
+   * placed order, so the UI can show the work instead of a spinner.
+   */
+  router.post('/chat', requireUser, async (req, res) => {
+    const message = String(req.body?.message ?? '').slice(0, 600);
+    if (!message.trim()) {
+      res.status(400).json({ error: 'EMPTY_MESSAGE', message: 'Say something first.' });
+      return;
+    }
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+
+    const genie = new Genie(req.user!);
+    try {
+      for await (const event of genie.handle(message)) {
+        res.write(`data: ${JSON.stringify(event)}\n\n`);
+      }
+    } catch (error) {
+      console.error('[chat] failed', error);
+      res.write(`data: ${JSON.stringify({ type: 'text', text: 'Something went wrong on my side. Nothing was ordered.' })}\n\n`);
+    }
+    res.write('data: [DONE]\n\n');
+    res.end();
   });
 
   return router;

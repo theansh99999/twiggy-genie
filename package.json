@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "description": "Twiggy Genie — order food from any AI assistant over MCP",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "start": "node --import tsx src/server.ts",
@@ -15,6 +17,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
     "express": "^4.21.2",
+    "ws": "^8.23.4",
     "zod": "^3.25.76"
   },
   "devDependencies": {

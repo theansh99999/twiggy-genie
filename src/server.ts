@@ -5,7 +5,8 @@
  *   /        the Genie web app
  */
 import express from 'express';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import path from 'node:path';
 import { apiRouter } from './routes/api.js';
 import { mcpRouter } from './mcp/http.js';
 import { startSimulator } from './services/simulator.js';
@@ -30,9 +31,9 @@ app.use((req, res, next) => {
 app.use('/api', apiRouter());
 app.use('/mcp', mcpRouter());
 
-app.get('/', (_req, res) => {
-  res.type('html').send('<!doctype html><title>Twiggy Genie</title><p>Twiggy Genie is running. The web app is served from this same service.</p>');
-});
+// The Genie web app: plain HTML/CSS/JS, served by the same service.
+const webDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'web');
+app.use(express.static(webDir, { index: 'index.html', extensions: ['html'] }));
 
 return app;
 }

@@ -5,8 +5,8 @@
  */
 
 const EARTH_RADIUS_KM = 6371;
-const CITY_SPEED_KMH = 18; // realistic average two-wheeler speed in Indian traffic
-const PICKUP_BUFFER_MINUTES = 4;
+const CITY_SPEED_KMH = 22; // realistic average two-wheeler speed in Indian city traffic
+const PICKUP_BUFFER_MINUTES = 3;
 
 export function haversineKm(
   a: { lat: number; lng: number },
