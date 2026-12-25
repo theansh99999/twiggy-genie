@@ -28,7 +28,7 @@ cp .env.example .env      # nothing in it is required for a local run
 npm start                 # http://localhost:3000
 ```
 
-`npm test` runs 53 tests: guardrail units, API integration, agent behaviour (two separate
+`npm test` runs 54 tests: guardrail units, API integration, agent behaviour (two separate
 yeses before an order, refusal of an unsafe named dish, injection never producing an order,
 "make it two") an MCP client that speaks the real Streamable HTTP protocol, auth (expiry, rotation, rate limits), and a whole-flow suite that walks search to
 delivery over HTTP, replays a chat conversation, checks cancellation rules and runs the
@@ -86,6 +86,7 @@ The eight tools appear with typed schemas. `preview_order` returns a confirmatio
 | M6 | Evals: all 40 sample intents end to end with task success, constraint violations, tool calls, latency and cost | Done |
 | M7 | Token expiry (7 days by default) with `POST /api/token/rotate`, and per-token rate limits on the API, MCP and chat, with `Retry-After` and `X-RateLimit-*` headers | Done |
 | M8 | Postgres persistence behind the same store interface: carts, orders, users and confirmations survive a restart or redeploy (live on Neon) | Done |
+| M11 | Rate-limit windows in a shared store: the limits live in Postgres, so a second instance or a restarted process enforces the same window (`limits.shared_store` in `/api/health`) | Done |
 | M10 | Reads served from Postgres, not only writes: every request resolves its token, cart and order from the database, and a mutating request answers only after its write lands | Done |
 | M9 | "Why" surface: every search records what it dropped and why (diet, allergen, budget, ETA, closed, spice), the answer says it in one line, and `GET /api/why` returns it as data | Done |
 

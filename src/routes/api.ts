@@ -26,7 +26,7 @@ import {
   viewCart,
 } from '../services/commerce.js';
 import { store, newToken } from '../store/memory.js';
-import { consume, rule } from '../services/ratelimit.js';
+import { consume, rateStoreKind, rule } from '../services/ratelimit.js';
 import { persistenceStats } from '../store/persistence.js';
 import { getWhy } from '../services/why.js';
 import { refreshCart, refreshConfirmation, refreshOrder, refreshOrdersForUser, refreshUserByToken } from '../store/reads.js';
@@ -69,7 +69,7 @@ export async function requireUser(req: Request, res: Response, next: NextFunctio
     });
     return;
   }
-  const limit = consume('api', token);
+  const limit = await consume('api', token);
   res.setHeader('X-RateLimit-Limit', String(limit.limit));
   res.setHeader('X-RateLimit-Remaining', String(limit.remaining));
   if (!limit.allowed) {
@@ -163,6 +163,7 @@ export function apiRouter(): Router {
         token_ttl_hours: TOKEN_TTL_HOURS,
         api_per_minute: rule('api').limit,
         mcp_per_minute: rule('mcp').limit,
+        shared_store: rateStoreKind(),
         chat_per_minute: rule('chat').limit,
       },
       llm: {
@@ -365,7 +366,7 @@ export function apiRouter(): Router {
    * placed order, so the UI can show the work instead of a spinner.
    */
   router.post('/chat', requireUser, async (req, res) => {
-    const chatLimit = consume('chat', req.user!.token);
+    const chatLimit = await consume('chat', req.user!.token);
     if (!chatLimit.allowed) {
       res.setHeader('Retry-After', String(chatLimit.retryAfterSeconds));
       res.status(429).json({

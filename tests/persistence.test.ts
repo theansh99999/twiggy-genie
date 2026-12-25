@@ -143,3 +143,35 @@ test('a request reads its user, cart and order from Postgres, not from process m
   assert.equal(mine.length, 1);
   assert.equal(mine[0].id, order.id);
 });
+
+test('rate limits live in a shared store, so a second instance enforces the same window', async () => {
+  const { pool } = await freshSink();
+  const { postgresRateStore } = await import('../src/store/ratelimit-store.js');
+  const { consume, resetRateLimits, setRateStore } = await import('../src/services/ratelimit.js');
+
+  process.env.RATE_LIMIT_API_PER_MIN = '3';
+  try {
+    setRateStore(await postgresRateStore(pool as never));
+    resetRateLimits();
+
+    const t0 = Date.now();
+    const first = [];
+    for (let i = 0; i < 4; i += 1) first.push((await consume('api', 'token-a', t0 + i)).allowed);
+    assert.deepEqual(first, [true, true, true, false], 'three allowed, the fourth refused');
+
+    resetRateLimits();
+    const afterRestart = await consume('api', 'token-a', t0 + 10);
+    assert.equal(afterRestart.allowed, false, 'the shared window still refuses a fourth call');
+    assert.equal(afterRestart.retryAfterSeconds > 0, true);
+
+    const other = await consume('api', 'token-b', t0 + 10);
+    assert.equal(other.allowed, true, 'one token cannot exhaust another token');
+
+    const later = await consume('api', 'token-a', t0 + 61_000);
+    assert.equal(later.allowed, true, 'the window slides');
+  } finally {
+    delete process.env.RATE_LIMIT_API_PER_MIN;
+    setRateStore(null);
+    resetRateLimits();
+  }
+});

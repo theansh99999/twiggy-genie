@@ -46,7 +46,7 @@ export function mcpRouter(): Router {
       jsonRpcError(res, 401, -32001, `Bearer token expired at ${user.token_expires_at}. Mint a new one with POST /api/eval/token.`);
       return;
     }
-    const limit = consume('mcp', token);
+    const limit = await consume('mcp', token);
     res.setHeader('X-RateLimit-Limit', String(limit.limit));
     res.setHeader('X-RateLimit-Remaining', String(limit.remaining));
     if (!limit.allowed) {

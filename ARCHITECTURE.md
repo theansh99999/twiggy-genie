@@ -132,9 +132,17 @@ Rate limiting is a sliding window per token, one bucket per surface: `api` (240/
 keyed by token rather than by IP so one client cannot spend another's budget, and the
 limits are deliberately well above what a single evaluation run needs.
 
+The window itself lives in Postgres when `DATABASE_URL` is set (`twiggy_ratelimit_hit`,
+one row per call), so the limit is one limit for the service rather than one per process:
+a second instance, or a process that has just restarted, enforces the same window. The
+decision is a count inside the current minute taken after the call's own row is inserted,
+so two instances racing can both be refused but neither can be let through past the
+limit. Without a database the windows are in memory, which is correct for one instance.
+`/api/health` reports which one is in use as `limits.shared_store`.
+
 ## What the tests cover
 
-`npm test` runs 53 tests in six files. `tests/flow.test.ts` is the one to run after any
+`npm test` runs 54 tests in six files. `tests/flow.test.ts` is the one to run after any
 change: it walks the real HTTP surface (search, menu, cart, preview, place, track all the
 way to DELIVERED), replays a chat conversation through the SSE endpoint, checks that
 cancellation is refused once an order is on the road, checks that one user cannot read
