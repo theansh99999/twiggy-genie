@@ -154,12 +154,19 @@ export function parseRequest(text: string, city: string): ParsedRequest {
     const rupeeMatch = lower.match(/(?:₹|rs\.?)\s*(\d{2,5})/);
     if (rupeeMatch) parsed.budget = Number(rupeeMatch[1]);
   }
+  if (parsed.budget === undefined) {
+    // Hinglish: "400 me", "500 tak", "300 ke andar"
+    const looseMatch = lower.match(/(\d{3,5})\s*(?:me|mein|tak|ke\s+andar|kee?\s+andar)\b/);
+    if (looseMatch) parsed.budget = Number(looseMatch[1]);
+  }
 
   const etaMatch = lower.match(/(\d{1,3})\s*(?:min|mins|minutes)/);
   if (etaMatch) parsed.maxEtaMinutes = Number(etaMatch[1]);
 
-  if (/\b(spicy|hot|fiery|teekha)\b/.test(lower)) parsed.spiceMin = 4;
-  if (/\b(mild|not spicy|less spicy|light)\b/.test(lower)) parsed.spiceMax = 2;
+  // Negation first: "teekha nahi" / "not spicy" means mild, not spicy.
+  const notSpicy = /\b(teekha\s+nahi|nahi\s+teekha|not\s+spicy|no\s+spice|mild|less\s+spicy|kam\s+teekha|light)\b/.test(lower);
+  if (notSpicy) parsed.spiceMax = 2;
+  else if (/\b(spicy|hot|fiery|teekha)\b/.test(lower)) parsed.spiceMin = 4;
 
   for (const { word, cuisine } of CUISINE_WORDS) {
     if (lower.includes(word)) {
