@@ -101,6 +101,17 @@ Rate limiting is a sliding window per token, one bucket per surface: `api` (240/
 keyed by token rather than by IP so one client cannot spend another's budget, and the
 limits are deliberately well above what a single evaluation run needs.
 
+## What the tests cover
+
+`npm test` runs 46 tests in five files. `tests/flow.test.ts` is the one to run after any
+change: it walks the real HTTP surface (search, menu, cart, preview, place, track all the
+way to DELIVERED), replays a chat conversation through the SSE endpoint, checks that
+cancellation is refused once an order is on the road, checks that one user cannot read
+another's order, checks the web app is served, and runs the eval harness so a regression
+in agent behaviour fails the build rather than a review. The other files cover the
+guardrail functions, the API rules, the MCP tools through the official SDK client, the
+agent's multi-turn behaviour, and auth.
+
 ## Trade-offs
 
 | Choice | Why | Cost |

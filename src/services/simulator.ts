@@ -10,7 +10,11 @@ import type { Order } from '../types.js';
 import { ORDER_FLOW } from '../types.js';
 import { store } from '../store/memory.js';
 
-const stageSeconds = Number(process.env.ORDER_SIM_SECONDS_PER_STAGE ?? 30);
+/** Read at call time so tests and operators can change it without a restart. */
+function stageSeconds(): number {
+  const value = Number(process.env.ORDER_SIM_SECONDS_PER_STAGE ?? 30);
+  return Number.isFinite(value) && value >= 0 ? value : 30;
+}
 
 function nextStage(status: Order['status']) {
   const index = ORDER_FLOW.indexOf(status);
@@ -31,7 +35,7 @@ export function advanceOrders(now = new Date()): Order[] {
     order.updated_at = now.toISOString();
     order.timeline.push({ status: next, at: order.updated_at });
     order.next_stage_at =
-      next === 'DELIVERED' ? undefined : new Date(now.getTime() + stageSeconds * 1000).toISOString();
+      next === 'DELIVERED' ? undefined : new Date(now.getTime() + stageSeconds() * 1000).toISOString();
     changed.push(order);
   }
   return changed;
@@ -57,5 +61,5 @@ export function stopSimulator(): void {
 }
 
 export function stageDurationSeconds(): number {
-  return stageSeconds;
+  return stageSeconds();
 }
