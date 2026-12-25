@@ -235,3 +235,21 @@ test('a user cannot see another user cart or order', async () => {
   const bCart = await json(await fetch(`${server.baseUrl}/api/cart`, { headers: authHeaders(b.token) }));
   assert.equal(bCart.cart ?? null, null);
 });
+
+test('/api/why explains what the last search dropped, and 404s before any search', async () => {
+  const user = await mintUser(server.baseUrl, { diet: 'veg', allergens: ['peanut'], city: 'Bengaluru' });
+  const before = await fetch(`${server.baseUrl}/api/why`, { headers: authHeaders(user.token) });
+  assert.equal(before.status, 404, 'nothing to explain before a search');
+  assert.equal((await json(before)).error, 'NO_SEARCH_YET');
+
+  const search = await fetch(`${server.baseUrl}/api/restaurants?limit=3&budget=300`, { headers: authHeaders(user.token) });
+  assert.equal(search.status, 200);
+  const why = await json(await fetch(`${server.baseUrl}/api/why`, { headers: authHeaders(user.token) }));
+  assert.ok(why.why.reasons.length > 0, 'the search should have dropped something to explain');
+  const kinds = why.why.reasons.map((r: any) => r.kind);
+  assert.ok(kinds.includes('diet') || kinds.includes('allergen'), `expected diet or allergen reasons, got ${kinds.join(',')}`);
+  for (const reason of why.why.reasons) {
+    assert.ok(reason.count > 0 && typeof reason.value === 'string' && typeof reason.example === 'string');
+  }
+  assert.match(why.why.summary, /\d+ (not|with|over)/);
+});

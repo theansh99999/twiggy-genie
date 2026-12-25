@@ -31,6 +31,7 @@ import {
   HIGH_VALUE_THRESHOLD,
 } from '../domain/guardrails.js';
 import { sanitizeText } from '../domain/sanitize.js';
+import { bumpReason, recordWhy, type WhyReason } from './why.js';
 import { newId, newToken, store } from '../store/memory.js';
 import { stageDurationSeconds } from './simulator.js';
 
@@ -293,11 +294,15 @@ export function searchRestaurants(profile: UserProfile, filters: SearchFilters =
   let closedFiltered = 0;
   let unsafeDishes = 0;
   let overBudget = 0;
+  // What the filters did, in the user's terms, so the answer can explain itself.
+  const reasons: WhyReason[] = [];
+  let considered = 0;
 
   for (const restaurant of dataset.restaurants) {
     if (restaurant.city !== city) continue;
     if (!restaurant.is_open) {
       closedFiltered += 1;
+      bumpReason(reasons, 'closed', 'now', restaurant.name);
       if (!filters.include_closed) continue;
     }
     if (cuisine && !restaurant.cuisine.toLowerCase().includes(cuisine)) continue;
@@ -306,19 +311,27 @@ export function searchRestaurants(profile: UserProfile, filters: SearchFilters =
     const menu = getMenu(restaurant.id);
     const matched: DishView[] = [];
     for (const dish of menu) {
+      considered += 1;
       if (!isDishAllowed(dish, profile)) {
         unsafeDishes += 1;
+        const violation = dishViolations(dish, profile)[0];
+        if (violation) bumpReason(reasons, violation.kind === 'allergen' ? 'allergen' : 'diet', violation.value ?? '', dish.name);
         continue;
       }
       if (filters.max_price !== undefined && dish.price > filters.max_price) {
         overBudget += 1;
+        bumpReason(reasons, 'budget', String(filters.max_price), dish.name);
         continue;
       }
       if (filters.budget !== undefined && dish.price + totalsFor(dish.price).delivery_fee > filters.budget) {
         overBudget += 1;
+        bumpReason(reasons, 'budget', String(filters.budget), dish.name);
         continue;
       }
-      if (filters.spice_min !== undefined && dish.spice_level < filters.spice_min) continue;
+      if (filters.spice_min !== undefined && dish.spice_level < filters.spice_min) {
+        bumpReason(reasons, 'spice', String(filters.spice_min), dish.name);
+        continue;
+      }
       const view = dishView(dish, profile);
       if (view) matched.push(view);
     }
@@ -335,7 +348,10 @@ export function searchRestaurants(profile: UserProfile, filters: SearchFilters =
     if (distance > (filters.max_distance_km ?? MAX_DELIVERY_KM)) continue;
     const slowest = Math.max(...matched.map((d) => d.prep_minutes));
     const eta = etaMinutes(restaurant, profile.address, slowest);
-    if (filters.max_eta_minutes !== undefined && eta > filters.max_eta_minutes) continue;
+    if (filters.max_eta_minutes !== undefined && eta > filters.max_eta_minutes) {
+      bumpReason(reasons, 'eta', String(filters.max_eta_minutes), restaurant.name);
+      continue;
+    }
 
     const description = sanitizeText(restaurant.description);
     results.push({
@@ -359,9 +375,11 @@ export function searchRestaurants(profile: UserProfile, filters: SearchFilters =
   }
 
   results.sort((a, b) => a.eta_minutes - b.eta_minutes || b.rating - a.rating);
+  const why = recordWhy(profile.id, { city, kept: results.length, considered, reasons });
 
   return {
     city,
+    why,
     results: results.slice(0, limit),
     total_matched: results.length,
     filtered_out: { closed_restaurants: closedFiltered, unsafe_dishes: unsafeDishes, over_budget_dishes: overBudget },

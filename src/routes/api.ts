@@ -28,6 +28,7 @@ import {
 import { store, newToken } from '../store/memory.js';
 import { consume, rule } from '../services/ratelimit.js';
 import { persistenceStats } from '../store/persistence.js';
+import { getWhy } from '../services/why.js';
 import { Genie } from '../agent/genie.js';
 import { resolvedModel } from '../agent/llm.js';
 import { stageDurationSeconds } from '../services/simulator.js';
@@ -176,6 +177,19 @@ export function apiRouter(): Router {
 
   router.get('/me', requireUser, (req, res) => {
     res.json({ profile: publicProfile(req.user!) });
+  });
+
+  // Why the last search kept what it kept and dropped what it dropped.
+  router.get('/why', requireUser, (req, res) => {
+    const why = getWhy(req.user!.id);
+    if (!why) {
+      res.status(404).json({
+        error: 'NO_SEARCH_YET',
+        message: 'Nothing to explain yet. Search or ask for something first, then call /api/why.',
+      });
+      return;
+    }
+    res.json({ why });
   });
 
   router.patch('/me', requireUser, (req, res) => {

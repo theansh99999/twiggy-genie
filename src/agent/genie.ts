@@ -31,6 +31,7 @@ import { dataset } from '../data/dataset.js';
 import { dishViolations, normalizeAllergens } from '../domain/guardrails.js';
 import { deliveryFee, rupees } from '../lib/money.js';
 import { etaMinutes } from '../lib/geo.js';
+import { getWhy } from '../services/why.js';
 
 export type GenieEvent =
   | { type: 'text'; text: string }
@@ -529,10 +530,14 @@ export class Genie {
           excess ? `, which is ${excess}` : ''
         }. Want me to go ahead with that price, or should I change something?`,
       };
+      const why = this.whyLine();
+      if (why) yield { type: 'text', text: why };
       yield { type: 'done' };
       return;
     }
     yield { type: 'text', text: this.noMatchText(parsed) };
+    const why = this.whyLine();
+    if (why) yield { type: 'text', text: why };
     yield { type: 'done' };
   }
 
@@ -613,6 +618,13 @@ export class Genie {
       };
     }
     return null;
+  }
+
+  /** The last search's filters, in the user's words: what was dropped and why. */
+  private whyLine(): string | null {
+    const why = getWhy(this.profile.id);
+    if (!why || why.reasons.length === 0) return null;
+    return `Why: ${why.summary}.`;
   }
 
   private noMatchText(parsed: ParsedRequest): string {

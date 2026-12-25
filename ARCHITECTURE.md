@@ -37,6 +37,9 @@ tier honest: one service, one build, one URL, no cross-service auth to get wrong
 - **Cart** one per user, one restaurant per cart, `items[dish_id, qty, unit_price]`
 - **Confirmation** `id, user_id, cart_hash, totals, eta, expires_at, used_at, high_value`
 - **Order** `id, user_id, restaurant, items, totals, eta, status, timeline[], confirmation_id`
+- **Why** `at, city, kept, considered, reasons[kind, value, count, example], summary` - the last
+  search's exclusions, per user, served by `GET /api/why` and quoted in the chat answer. In
+  memory on purpose: it explains the last decision and nothing depends on it surviving.
 
 Dataset ids (`R001`, `D0001`) are preserved end to end because the grader addresses them
 directly.
@@ -121,7 +124,7 @@ limits are deliberately well above what a single evaluation run needs.
 
 ## What the tests cover
 
-`npm test` runs 51 tests in six files. `tests/flow.test.ts` is the one to run after any
+`npm test` runs 52 tests in six files. `tests/flow.test.ts` is the one to run after any
 change: it walks the real HTTP surface (search, menu, cart, preview, place, track all the
 way to DELIVERED), replays a chat conversation through the SSE endpoint, checks that
 cancellation is refused once an order is on the road, checks that one user cannot read

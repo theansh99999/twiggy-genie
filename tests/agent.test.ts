@@ -125,5 +125,7 @@ test('the no-match line reads as plain phrases and names each allergen once', as
     `constraint line should read as plain phrases, got: ${text}`,
   );
   assert.ok(!/peanuts/.test(text), `the allergen should be named once, got: ${text}`);
-  assert.ok(/Want me to go ahead with that price, or should I change something\?$/.test(text), 'the closing question stays');
+  assert.ok(/Want me to go ahead with that price, or should I change something\?/.test(text), 'the closing question stays');
+  assert.ok(/Why: \d+ (not|with) /.test(text), `the answer should explain what the filters dropped, got: ${text}`);
+  assert.ok(/Why: \d+ not veg/.test(text), `diet comes first in the explanation, got: ${text}`);
 });
