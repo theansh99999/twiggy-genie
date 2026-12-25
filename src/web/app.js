@@ -89,10 +89,13 @@ function previewCard(preview) {
               : 'no allergens',
           checks.allergens?.ok !== false,
         )}
-        ${chk('under ' + money(checks.budget?.label || 0), checks.budget?.ok !== false)}
-        ${preview.budget_context && !preview.budget_context.within
-          ? `<span class="chk warn">${money(preview.budget_context.over_by)} over the ${money(preview.budget_context.stated_budget)} you said</span>`
-          : ''}
+        ${
+          preview.budget_context && !preview.budget_context.within
+            ? `<span class="chk warn">${money(preview.budget_context.over_by)} over the ${money(
+                preview.budget_context.stated_budget,
+              )} you said</span>`
+            : chk('under ' + money(checks.budget?.label || 0), checks.budget?.ok !== false)
+        }
         ${chk(preview.eta_minutes + ' min', true)}
       </div>
     </div>

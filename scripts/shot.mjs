@@ -57,17 +57,17 @@ async function waitForApp() {
   for (let i = 0; i < 40; i++) {
     try {
       const href = await evaluate('location.href');
-      if (typeof href === 'string' && href.startsWith('http://127.0.0.1:3105')) return;
+      if (typeof href === 'string' && href.startsWith('https://twiggy-genie-wjnk.onrender.com')) return;
     } catch {}
     await sleep(250);
   }
   throw new Error('page never reached the app');
 }
 
-await send('Page.navigate', { url: 'http://127.0.0.1:3105/' });
+await send('Page.navigate', { url: 'https://twiggy-genie-wjnk.onrender.com/' });
 await waitForApp();
 await evaluate(`localStorage.setItem('twiggy_token', ${JSON.stringify(token)}); 'ok'`);
-await send('Page.navigate', { url: 'http://127.0.0.1:3105/' });
+await send('Page.navigate', { url: 'https://twiggy-genie-wjnk.onrender.com/' });
 await waitForApp();
 await sleep(1500);
 

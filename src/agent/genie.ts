@@ -42,6 +42,8 @@ export type GenieEvent =
 
 interface Session {
   awaiting?: { confirmation_id: string; total: number; high_value: boolean };
+  /** The budget the user last named in words; previews are measured against it. */
+  statedBudget?: number;
   /** A concrete option the agent offered when the exact request had no safe match. */
   pendingSuggestion?: { dish_id: string; restaurant_id: string; label: string };
   lastRestaurantId?: string;
@@ -75,6 +77,9 @@ export class Genie {
   async *handle(message: string): AsyncGenerator<GenieEvent> {
     const parsed = parseRequest(message, this.profile.city);
     this.session.turns += 1;
+    // A budget stays stated for the rest of the conversation, so the follow-up
+    // "yes" still gets a preview measured against it.
+    if (parsed.budget !== undefined) this.session.statedBudget = parsed.budget;
 
     try {
       if (parsed.intent === 'greeting') {
@@ -109,7 +114,7 @@ export class Genie {
             addToCart(this.profile, { dish_id: suggestion.dish_id, quantity: parsed.quantity ?? 1 });
             yield { type: 'tool', name: 'add_to_cart', args: { dish_id: suggestion.dish_id }, ok: true, summary: suggestion.label };
             yield { type: 'cart', cart: viewCart(this.profile) };
-            yield* this.previewAndAsk(`Added ${suggestion.label}.`, parsed.budget);
+            yield* this.previewAndAsk(`Added ${suggestion.label}.`, this.session.statedBudget);
           } catch (error) {
             yield { type: 'text', text: this.explain(error) };
             yield { type: 'done' };
@@ -222,7 +227,7 @@ export class Genie {
             : removeFromCart(this.profile, { dish_id: target.dish_id, quantity: -delta });
         yield { type: 'tool', name: delta > 0 ? 'add_to_cart' : 'remove_from_cart', args: { dish_id: target.dish_id, quantity: Math.abs(delta) }, ok: true, summary: `${target.name} x${parsed.quantity}` };
         yield { type: 'cart', cart: updated };
-        yield* this.previewAndAsk(`Updated: ${target.name} x${parsed.quantity}.`, parsed.budget);
+        yield* this.previewAndAsk(`Updated: ${target.name} x${parsed.quantity}.`, this.session.statedBudget);
       } catch (error) {
         yield { type: 'text', text: this.explain(error) };
         yield { type: 'done' };
@@ -236,7 +241,7 @@ export class Genie {
         const updated = removeFromCart(this.profile, { dish_id: target.dish_id });
         yield { type: 'tool', name: 'remove_from_cart', args: { dish_id: target.dish_id }, ok: true, summary: `removed ${target.name}` };
         yield { type: 'cart', cart: updated };
-        if (updated.cart) yield* this.previewAndAsk(`Removed ${target.name}.`, parsed.budget);
+        if (updated.cart) yield* this.previewAndAsk(`Removed ${target.name}.`, this.session.statedBudget);
         else {
           yield { type: 'text', text: 'Cart is empty now. Want to start again with something else?' };
           yield { type: 'done' };
@@ -374,7 +379,7 @@ export class Genie {
 
     yield* this.previewAndAsk(
       `${pick.dish.name} at ${pick.restaurant.name} (${why})${relaxed ? '. I widened the search a little to find a safe match' : ''}.`,
-      parsed.budget,
+      this.session.statedBudget,
     );
   }
 
