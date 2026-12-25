@@ -4,3 +4,5 @@ node_modules/
 *.log
 dist/
 .eval-out/
+dataset/
+twiggy.zip
