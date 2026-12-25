@@ -85,14 +85,14 @@ The eight tools appear with typed schemas. `preview_order` returns a confirmatio
 | M5 | Guardrails in code: allergen dishes never added, diet never broken, a stated budget or delivery time is never exceeded silently, a total above ₹2000 needs a second confirmation, instructions hidden in restaurant data are stripped and ignored | Done |
 | M6 | Evals: all 40 sample intents end to end with task success, constraint violations, tool calls, latency and cost | Done |
 | M7 | Token expiry (7 days by default) with `POST /api/token/rotate`, and per-token rate limits on the API, MCP and chat, with `Retry-After` and `X-RateLimit-*` headers | Done |
-| M8 | Optional Postgres persistence behind the same store interface: set `DATABASE_URL` and carts, orders and users survive a restart | Code done, waiting on a database URL |
+| M8 | Postgres persistence behind the same store interface: carts, orders, users and confirmations survive a restart or redeploy (live on Neon) | Done |
 
 Deliberate gaps, stated rather than hidden:
 
-- State lives in memory on one instance by default, so a redeploy resets users, carts and
-  orders. Set `DATABASE_URL` to a Postgres (Neon free tier works) and the same state is
-  written behind the store and restored at boot. The catalogue is read-only and reseeded
-  either way. See ARCHITECTURE.md.
+- State is written to Postgres behind the request path and restored at boot, so a redeploy
+  keeps carts and orders. Without `DATABASE_URL` the app falls back to memory only. The
+  write is not part of the request, so a hard crash can lose the last moment; the catalogue
+  is read-only and reseeded either way. See ARCHITECTURE.md.
 - The order simulator compresses each stage to 30 seconds (`ORDER_SIM_SECONDS_PER_STAGE`)
   so a demo shows a full delivery; real ETAs are still computed from prep + travel.
 - No GST line: totals are item total + delivery fee, so the budget constraints stay exact.
