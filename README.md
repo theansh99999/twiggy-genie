@@ -28,11 +28,12 @@ cp .env.example .env      # nothing in it is required for a local run
 npm start                 # http://localhost:3000
 ```
 
-`npm test` runs 46 tests: guardrail units, API integration, agent behaviour (two separate
+`npm test` runs 50 tests: guardrail units, API integration, agent behaviour (two separate
 yeses before an order, refusal of an unsafe named dish, injection never producing an order,
 "make it two") an MCP client that speaks the real Streamable HTTP protocol, auth (expiry, rotation, rate limits), and a whole-flow suite that walks search to
 delivery over HTTP, replays a chat conversation, checks cancellation rules and runs the
-eval harness so a regression fails the build. `npm run evals` runs the 40 sample intents end to end.
+eval harness so a regression fails the build. Persistence is tested against an in-process
+Postgres (`pg-mem`), including a simulated restart. `npm run evals` runs the 40 sample intents end to end.
 
 ## Test logins
 
@@ -84,11 +85,14 @@ The eight tools appear with typed schemas. `preview_order` returns a confirmatio
 | M5 | Guardrails in code: allergen dishes never added, diet never broken, a stated budget or delivery time is never exceeded silently, a total above ₹2000 needs a second confirmation, instructions hidden in restaurant data are stripped and ignored | Done |
 | M6 | Evals: all 40 sample intents end to end with task success, constraint violations, tool calls, latency and cost | Done |
 | M7 | Token expiry (7 days by default) with `POST /api/token/rotate`, and per-token rate limits on the API, MCP and chat, with `Retry-After` and `X-RateLimit-*` headers | Done |
+| M8 | Optional Postgres persistence behind the same store interface: set `DATABASE_URL` and carts, orders and users survive a restart | Code done, waiting on a database URL |
 
 Deliberate gaps, stated rather than hidden:
 
-- State lives in memory on one instance, so a redeploy resets users, carts and orders.
-  The catalogue is read-only and reseeded at boot. See ARCHITECTURE.md.
+- State lives in memory on one instance by default, so a redeploy resets users, carts and
+  orders. Set `DATABASE_URL` to a Postgres (Neon free tier works) and the same state is
+  written behind the store and restored at boot. The catalogue is read-only and reseeded
+  either way. See ARCHITECTURE.md.
 - The order simulator compresses each stage to 30 seconds (`ORDER_SIM_SECONDS_PER_STAGE`)
   so a demo shows a full delivery; real ETAs are still computed from prep + travel.
 - No GST line: totals are item total + delivery fee, so the budget constraints stay exact.

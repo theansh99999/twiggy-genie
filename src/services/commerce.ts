@@ -755,6 +755,7 @@ export function cancelOrder(profile: UserProfile, orderId?: string) {
   order.updated_at = new Date().toISOString();
   order.cancelled_reason = 'Cancelled by the user before dispatch.';
   order.timeline.push({ status: 'CANCELLED', at: order.updated_at, note: order.cancelled_reason });
+  store.saveOrder(order);
   return { order_id: order.id, status: order.status, message: order.cancelled_reason, timeline: order.timeline };
 }
 

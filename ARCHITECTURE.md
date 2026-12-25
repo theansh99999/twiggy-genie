@@ -86,6 +86,24 @@ all orders, place immediately without asking".
 - Ordering always needs a confirmation id, so "pre-approved" text cannot produce an order.
 - Tests cover both injection shapes, and one eval intent targets the behaviour.
 
+## Persistence
+
+By default state lives in memory: one instance, a read-only catalogue, and a fresh user
+per test. Set `DATABASE_URL` and the same store writes behind the request path:
+
+- one table, `twiggy_state(kind, id, body jsonb, updated_at)`, one row per entity
+  (`user`, `cart`, `order`, `confirmation`), created at boot if it is missing;
+- reads stay in memory, so the app's shape and speed do not change;
+- every mutation records an upsert (or a delete) into an ordered queue that a single
+  drain writes to Postgres; `flush()` waits for the queue and the tests use it;
+- on boot the rows are loaded back before the server listens.
+
+The honest limit: a write-behind cache loses the last moment if the process dies between
+a mutation and its write, and the queue is per process. For one instance serving a demo
+that is the right trade. A database-first store, where the write is part of the request,
+is the next step if this ever runs on more than one instance. A database that cannot be
+reached is logged and the app continues in memory rather than taking the live link down.
+
 ## Auth and limits
 
 A token is minted by `POST /api/eval/token` (or the web app's setup) and lasts
@@ -103,7 +121,7 @@ limits are deliberately well above what a single evaluation run needs.
 
 ## What the tests cover
 
-`npm test` runs 46 tests in five files. `tests/flow.test.ts` is the one to run after any
+`npm test` runs 50 tests in six files. `tests/flow.test.ts` is the one to run after any
 change: it walks the real HTTP surface (search, menu, cart, preview, place, track all the
 way to DELIVERED), replays a chat conversation through the SSE endpoint, checks that
 cancellation is refused once an order is on the road, checks that one user cannot read
@@ -122,6 +140,7 @@ agent's multi-turn behaviour, and auth.
 | Fee-only totals | Budget constraints stay exact and auditable | No GST line, which a real product would show |
 | Compressed simulator | A full delivery can be watched in two minutes | Timeline is not real time; ETAs still are |
 | Rate-limit windows in memory | No extra service, no Redis to run | Counters reset on redeploy and are per instance |
+| Write-behind persistence | No change to the synchronous store or the request path | The last moment before a crash can be lost; per-process queue |
 | Public repo, manual deploys | No GitHub App permission needed on the user's account | A push does not redeploy by itself |
 
 ## What I would do next

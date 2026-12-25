@@ -9,6 +9,7 @@
  */
 import { randomUUID, randomBytes } from 'node:crypto';
 import type { Cart, Confirmation, Order, UserProfile } from '../types.js';
+import { forget, record } from './persistence.js';
 
 const users = new Map<string, UserProfile>();
 const tokenToUser = new Map<string, string>();
@@ -28,6 +29,7 @@ export const store = {
   createUser(profile: UserProfile): UserProfile {
     users.set(profile.id, profile);
     tokenToUser.set(profile.token, profile.id);
+    record('user', profile.id, profile);
     return profile;
   },
   userByToken(token: string): UserProfile | undefined {
@@ -46,6 +48,7 @@ export const store = {
     profile.token_expires_at = expiresAt;
     users.set(profile.id, profile);
     tokenToUser.set(token, profile.id);
+    record('user', profile.id, profile);
     return profile;
   },
   getUser(id: string): UserProfile | undefined {
@@ -53,19 +56,28 @@ export const store = {
   },
   updateUser(profile: UserProfile): void {
     users.set(profile.id, profile);
+    record('user', profile.id, profile);
   },
   getCart(userId: string): Cart | undefined {
     return carts.get(userId);
   },
   setCart(cart: Cart): void {
     carts.set(cart.user_id, cart);
+    record('cart', cart.user_id, cart);
   },
   clearCart(userId: string): void {
     carts.delete(userId);
+    forget('cart', userId);
   },
   createOrder(order: Order): Order {
     orders.set(order.id, order);
+    record('order', order.id, order);
     return order;
+  },
+  /** Called whenever an order mutates (simulator stage, cancellation). */
+  saveOrder(order: Order): void {
+    orders.set(order.id, order);
+    record('order', order.id, order);
   },
   getOrder(id: string): Order | undefined {
     return orders.get(id);
@@ -83,6 +95,7 @@ export const store = {
   },
   createConfirmation(confirmation: Confirmation): Confirmation {
     confirmations.set(confirmation.id, confirmation);
+    record('confirmation', confirmation.id, confirmation);
     return confirmation;
   },
   getConfirmation(id: string): Confirmation | undefined {
@@ -90,12 +103,46 @@ export const store = {
   },
   deleteConfirmation(id: string): void {
     confirmations.delete(id);
+    forget('confirmation', id);
   },
   /** Any cart change invalidates an outstanding confirmation: the id is bound to a cart hash. */
   invalidateConfirmations(userId: string): void {
     for (const [id, c] of confirmations) {
-      if (c.user_id === userId && !c.used_at) confirmations.delete(id);
+      if (c.user_id === userId && !c.used_at) {
+        confirmations.delete(id);
+        forget('confirmation', id);
+      }
     }
+  },
+  /** Loads rows written by a previous process. Idempotent: last write wins. */
+  hydrate(rows: Array<{ kind: 'user' | 'cart' | 'order' | 'confirmation'; id: string; body: unknown }>): void {
+    for (const row of rows) {
+      switch (row.kind) {
+        case 'user': {
+          const profile = row.body as UserProfile;
+          users.set(profile.id, profile);
+          tokenToUser.set(profile.token, profile.id);
+          break;
+        }
+        case 'cart':
+          carts.set(row.id, row.body as Cart);
+          break;
+        case 'order':
+          orders.set(row.id, row.body as Order);
+          break;
+        case 'confirmation':
+          confirmations.set(row.id, row.body as Confirmation);
+          break;
+      }
+    }
+  },
+  /** Test-only: drops in-memory state so a "restart" can be simulated. */
+  resetForTests(): void {
+    users.clear();
+    tokenToUser.clear();
+    carts.clear();
+    orders.clear();
+    confirmations.clear();
   },
   stats() {
     return {

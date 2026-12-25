@@ -36,6 +36,7 @@ export function advanceOrders(now = new Date()): Order[] {
     order.timeline.push({ status: next, at: order.updated_at });
     order.next_stage_at =
       next === 'DELIVERED' ? undefined : new Date(now.getTime() + stageSeconds() * 1000).toISOString();
+    store.saveOrder(order);
     changed.push(order);
   }
   return changed;

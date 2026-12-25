@@ -10,6 +10,8 @@ import path from 'node:path';
 import { apiRouter } from './routes/api.js';
 import { mcpRouter } from './mcp/http.js';
 import { startSimulator } from './services/simulator.js';
+import { store } from './store/memory.js';
+import { setSink } from './store/persistence.js';
 
 export function createApp() {
 const app = express();
@@ -40,13 +42,37 @@ return app;
 
 const app = createApp();
 
+/**
+ * Restores carts, orders and users from Postgres when DATABASE_URL is set, then
+ * starts listening. A database that is unreachable is logged and the app carries on
+ * in memory: a broken database must not take the live link down.
+ */
+export async function restoreState(): Promise<{ driver: 'postgres' | 'memory'; rows?: number; error?: string }> {
+  const url = process.env.DATABASE_URL;
+  if (!url) return { driver: 'memory' };
+  try {
+    const { connectPostgres, poolFromUrl } = await import('./store/postgres.js');
+    const pool = await poolFromUrl(url);
+    const sink = await connectPostgres(pool);
+    const rows = await sink.hydrate();
+    store.hydrate(rows);
+    setSink(sink);
+    console.log(`[twiggy-genie] restored ${rows.length} rows from Postgres`);
+    return { driver: 'postgres', rows: rows.length };
+  } catch (error) {
+    console.error('[twiggy-genie] Postgres unavailable, continuing in memory', error);
+    return { driver: 'memory', error: (error as Error).message };
+  }
+}
+
 // Only listen when this file is the entry point, so tests can import createApp().
 const isEntryPoint = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isEntryPoint) {
   const port = Number(process.env.PORT ?? 3000);
+  const restored = await restoreState();
   startSimulator();
   app.listen(port, () => {
-    console.log(`[twiggy-genie] listening on :${port}`);
+    console.log(`[twiggy-genie] listening on :${port} (state: ${restored.driver})`);
   });
 }
 

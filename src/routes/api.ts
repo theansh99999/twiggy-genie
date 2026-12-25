@@ -27,6 +27,7 @@ import {
 } from '../services/commerce.js';
 import { store, newToken } from '../store/memory.js';
 import { consume, rule } from '../services/ratelimit.js';
+import { persistenceStats } from '../store/persistence.js';
 import { Genie } from '../agent/genie.js';
 import { resolvedModel } from '../agent/llm.js';
 import { stageDurationSeconds } from '../services/simulator.js';
@@ -122,6 +123,7 @@ export function apiRouter(): Router {
       service: 'twiggy-genie',
       dataset: { restaurants: 120, dishes: 3000, cities: SUPPORTED_CITIES },
       store: store.stats(),
+      persistence: persistenceStats(),
       simulator_seconds_per_stage: stageDurationSeconds(),
       limits: {
         token_ttl_hours: TOKEN_TTL_HOURS,
