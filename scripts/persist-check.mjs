@@ -31,6 +31,6 @@ if (MODE === 'seed') {
     seededAt: s.seededAt,
     health: { status: health.body.status, persistence: health.body.persistence, store: health.body.store },
     order: { id: s.orderId, status: order.body?.status, total: order.body?.totals?.total, expectedTotal: s.orderTotal, survives: order.body?.status !== undefined },
-    cart: { lines: cart.body?.items?.length, items: cart.body?.items?.map((i) => `${i.name} x${i.quantity}`), survives: (cart.body?.items?.length ?? 0) > 0 },
+    cart: { lines: cart.body?.items?.length, items: cart.body?.items?.map((i) => `${i.name} x${i.qty}`), survives: (cart.body?.items?.length ?? 0) > 0 },
   }, null, 2));
 }
