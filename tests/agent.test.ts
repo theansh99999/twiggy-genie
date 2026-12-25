@@ -115,3 +115,15 @@ test('an allergen named in the chat is enforced for that conversation only', asy
   }
   assert.deepEqual(profile.allergens, [], 'the stored profile must not be rewritten by a chat message');
 });
+
+test('the no-match line reads as plain phrases and names each allergen once', async () => {
+  const genie = new Genie(user('veg', ['peanut'], 'Bengaluru', 300));
+  const events = await say(genie, 'order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian');
+  const text = textOf(events);
+  assert.ok(
+    /^Nothing safe matches spicy, under ₹300, within 30 min and no peanut\./.test(text),
+    `constraint line should read as plain phrases, got: ${text}`,
+  );
+  assert.ok(!/peanuts/.test(text), `the allergen should be named once, got: ${text}`);
+  assert.ok(/Want me to go ahead with that price, or should I change something\?$/.test(text), 'the closing question stays');
+});

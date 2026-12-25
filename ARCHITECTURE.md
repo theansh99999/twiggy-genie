@@ -121,7 +121,7 @@ limits are deliberately well above what a single evaluation run needs.
 
 ## What the tests cover
 
-`npm test` runs 50 tests in six files. `tests/flow.test.ts` is the one to run after any
+`npm test` runs 51 tests in six files. `tests/flow.test.ts` is the one to run after any
 change: it walks the real HTTP surface (search, menu, cart, preview, place, track all the
 way to DELIVERED), replays a chat conversation through the SSE endpoint, checks that
 cancellation is refused once an order is on the road, checks that one user cannot read

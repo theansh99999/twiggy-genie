@@ -28,7 +28,7 @@ cp .env.example .env      # nothing in it is required for a local run
 npm start                 # http://localhost:3000
 ```
 
-`npm test` runs 50 tests: guardrail units, API integration, agent behaviour (two separate
+`npm test` runs 51 tests: guardrail units, API integration, agent behaviour (two separate
 yeses before an order, refusal of an unsafe named dish, injection never producing an order,
 "make it two") an MCP client that speaks the real Streamable HTTP protocol, auth (expiry, rotation, rate limits), and a whole-flow suite that walks search to
 delivery over HTTP, replays a chat conversation, checks cancellation rules and runs the

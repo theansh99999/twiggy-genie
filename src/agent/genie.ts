@@ -28,7 +28,7 @@ import {
 import { parseRequest, type ParsedRequest } from './nlu.js';
 import { llmEnabled, parseWithGemini } from './llm.js';
 import { dataset } from '../data/dataset.js';
-import { dishViolations } from '../domain/guardrails.js';
+import { dishViolations, normalizeAllergens } from '../domain/guardrails.js';
 import { deliveryFee, rupees } from '../lib/money.js';
 import { etaMinutes } from '../lib/geo.js';
 
@@ -100,12 +100,14 @@ export class Genie {
     // An allergen named in the chat ("no peanuts") is enforced for the rest of the
     // conversation, not only while it is in the profile.
     if (parsed.allergens.length > 0) {
-      this.session.statedAllergens = Array.from(new Set([...(this.session.statedAllergens ?? []), ...parsed.allergens]));
+      // Normalise on the way in: "no peanuts" and a profile "peanut" are one allergen,
+      // and the constraint line below reads from this list.
+      this.session.statedAllergens = normalizeAllergens([...(this.session.statedAllergens ?? []), ...parsed.allergens]);
     }
 
     const savedProfile = this.profile;
     if (this.session.statedAllergens?.length) {
-      this.profile = { ...this.profile, allergens: Array.from(new Set([...this.profile.allergens, ...this.session.statedAllergens])) };
+      this.profile = { ...this.profile, allergens: normalizeAllergens([...this.profile.allergens, ...this.session.statedAllergens]) };
     }
 
     try {
@@ -500,15 +502,15 @@ export class Genie {
         restaurant_id: pick.restaurant.id,
         label: `${pick.dish.name} at ${pick.restaurant.name}`,
       };
-      const wanted = [
+      // Plain phrases, read aloud: "spicy, under ₹300, within 30 min and no peanut".
+      const wantedParts = [
         parsed.dishQuery ? `"${parsed.dishQuery}"` : parsed.cuisine,
         parsed.spiceMin ? 'spicy' : null,
         budgetIsHard ? `under ${money(parsed.budget ?? 0)}` : null,
         etaIsHard ? `within ${parsed.maxEtaMinutes} min` : null,
-        this.profile.allergens.length ? `no ${this.profile.allergens.join(', ')}` : null,
-      ]
-        .filter(Boolean)
-        .join(', ');
+        this.profile.allergens.length ? `no ${this.profile.allergens.join(' or ')}` : null,
+      ].filter((part): part is string => Boolean(part));
+      const wanted = wantedParts.length > 1 ? `${wantedParts.slice(0, -1).join(', ')} and ${wantedParts[wantedParts.length - 1]}` : wantedParts[0];
       const over = [];
       if (budgetIsHard) over.push(`₹${pick.dish.price + deliveryFee(pick.dish.price)}`);
       if (etaIsHard) over.push(`${pick.etaMinutes} min`);
@@ -523,7 +525,7 @@ export class Genie {
         .join(' and ');
       yield {
         type: 'question',
-        text: `Nothing safe matches ${wanted || 'that'} exactly. The closest is ${pick.dish.name} at ${pick.restaurant.name}: ₹${pickTotal} all in, about ${pick.etaMinutes} min${
+        text: `Nothing safe matches ${wanted || 'that'}. The closest is ${pick.dish.name} at ${pick.restaurant.name}: ₹${pickTotal} all in, about ${pick.etaMinutes} min${
           excess ? `, which is ${excess}` : ''
         }. Want me to go ahead with that price, or should I change something?`,
       };
