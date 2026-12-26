@@ -7,14 +7,20 @@
  */
 export type BootDriver = 'pending' | 'postgres' | 'memory';
 
-let state: { restored: BootDriver; rows: number; at: string } = {
+let state: { restored: BootDriver; rows: number; at: string; self_ping: boolean } = {
   restored: 'pending',
   rows: 0,
   at: new Date().toISOString(),
+  self_ping: false,
 };
 
 export function markBoot(restored: BootDriver, rows: number): void {
-  state = { restored, rows, at: new Date().toISOString() };
+  state = { ...state, restored, rows, at: new Date().toISOString() };
+}
+
+/** True when this process pings its own public URL to stay awake between visitors. */
+export function markSelfPing(enabled: boolean): void {
+  state = { ...state, self_ping: enabled };
 }
 
 export function bootState() {

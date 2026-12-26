@@ -14,7 +14,7 @@ import { store } from './store/memory.js';
 import { flush, setSink } from './store/persistence.js';
 import { setReader } from './store/reads.js';
 import { setRateStore } from './services/ratelimit.js';
-import { markBoot } from './store/boot.js';
+import { markBoot, markSelfPing } from './store/boot.js';
 
 export function createApp() {
 const app = express();
@@ -91,6 +91,21 @@ if (isEntryPoint) {
     markBoot(restored.driver, restored.rows ?? 0);
     console.log(`[twiggy-genie] state: ${restored.driver}${restored.rows ? `, ${restored.rows} rows` : ''}`);
   });
+
+  // Render spins a free instance down after ~15 minutes with no traffic. Once something
+  // has woken us, this keeps us awake: a request to our own public URL counts as traffic,
+  // so the next visitor does not pay a cold start. It cannot help while we are asleep -
+  // that first request still wakes the container - but it means one wake lasts.
+  const publicUrl = process.env.RENDER_EXTERNAL_URL ?? process.env.PUBLIC_URL;
+  if (publicUrl) {
+    markSelfPing(true);
+    const timer = setInterval(() => {
+      fetch(`${publicUrl.replace(/\/$/, '')}/api/health`).catch(() => {
+        /* a failed self-ping is not worth a log line every ten minutes */
+      });
+    }, 10 * 60 * 1000);
+    timer.unref();
+  }
 
   // Render sends SIGTERM on a redeploy: finish the queued writes before exiting.
   const shutdown = async (signal: string) => {

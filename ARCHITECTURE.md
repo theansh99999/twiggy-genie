@@ -103,8 +103,16 @@ proxy answers 502 - which looks like a broken app to a reviewer who happened to 
 Listening first means the waking request gets a real response; the restore finishes behind
 it, and because reads go to Postgres per request anyway, answering during the restore is
 correct rather than stale. `/api/health` reports `boot.restored` as `pending`, `postgres`
-or `memory` so the two cases are distinguishable, and two scheduled GitHub workflows ping
-the health endpoint to keep the instance warm between checks.
+or `memory` so the two cases are distinguishable.
+
+Waking is only half of it. Render's free tier sleeps after ~15 minutes without traffic, so
+once the app is awake it requests its own public URL (`RENDER_EXTERNAL_URL`) every ten
+minutes: that counts as traffic, so a single visitor keeps it up instead of it dropping
+back to sleep two minutes later. `boot.self_ping` in the health body says whether that loop
+is running. It cannot help from cold - nothing inside a stopped container runs - which is
+why two scheduled GitHub workflows also ping it, and why the README states plainly that a
+first request after a long quiet spell can still meet Render's 502 page and succeed on a
+retry.
 
 ## Persistence
 
