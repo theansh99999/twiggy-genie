@@ -14,6 +14,7 @@ import { store } from './store/memory.js';
 import { flush, setSink } from './store/persistence.js';
 import { setReader } from './store/reads.js';
 import { setRateStore } from './services/ratelimit.js';
+import { markBoot } from './store/boot.js';
 
 export function createApp() {
 const app = express();
@@ -76,10 +77,19 @@ export async function restoreState(): Promise<{ driver: 'postgres' | 'memory'; r
 const isEntryPoint = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isEntryPoint) {
   const port = Number(process.env.PORT ?? 3000);
-  const restored = await restoreState();
-  startSimulator();
+  // Bind the port BEFORE touching the database. A free instance is spun down when idle,
+  // and the request that wakes it lands while the process is starting: if we wait for
+  // Postgres first, the port is closed for those seconds and Render's proxy answers 502.
+  // Listening first means a waking request gets a real response, and the restore finishes
+  // behind it. Reads go to Postgres per request anyway (store/reads.ts), so serving while
+  // the restore is still running is correct, just colder.
   const server = app.listen(port, () => {
-    console.log(`[twiggy-genie] listening on :${port} (state: ${restored.driver})`);
+    console.log(`[twiggy-genie] listening on :${port} (restore in background)`);
+  });
+  startSimulator();
+  void restoreState().then((restored) => {
+    markBoot(restored.driver, restored.rows ?? 0);
+    console.log(`[twiggy-genie] state: ${restored.driver}${restored.rows ? `, ${restored.rows} rows` : ''}`);
   });
 
   // Render sends SIGTERM on a redeploy: finish the queued writes before exiting.

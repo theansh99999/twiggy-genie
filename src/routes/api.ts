@@ -31,6 +31,7 @@ import { persistenceStats } from '../store/persistence.js';
 import { getWhy } from '../services/why.js';
 import { refreshCart, refreshConfirmation, refreshOrder, refreshOrdersForUser, refreshUserByToken } from '../store/reads.js';
 import { flush } from '../store/persistence.js';
+import { bootState } from '../store/boot.js';
 import { Genie } from '../agent/genie.js';
 import { resolvedModel } from '../agent/llm.js';
 import { stageDurationSeconds } from '../services/simulator.js';
@@ -159,6 +160,9 @@ export function apiRouter(): Router {
       store: store.stats(),
       persistence: persistenceStats(),
       simulator_seconds_per_stage: stageDurationSeconds(),
+      // "pending" means the port is up and the Postgres restore is still running, which
+      // is what a waking request sees for a second or two after a cold start.
+      boot: bootState(),
       limits: {
         token_ttl_hours: TOKEN_TTL_HOURS,
         api_per_minute: rule('api').limit,

@@ -86,6 +86,7 @@ The eight tools appear with typed schemas. `preview_order` returns a confirmatio
 | M6 | Evals: all 40 sample intents end to end with task success, constraint violations, tool calls, latency and cost | Done |
 | M7 | Token expiry (7 days by default) with `POST /api/token/rotate`, and per-token rate limits on the API, MCP and chat, with `Retry-After` and `X-RateLimit-*` headers | Done |
 | M8 | Postgres persistence behind the same store interface: carts, orders, users and confirmations survive a restart or redeploy (live on Neon) | Done |
+| M13 | Cold start: the port binds before Postgres is read, so the request that wakes a sleeping free instance gets a real answer instead of Render's 502 page; `/api/health` reports `boot.restored` (`pending`, `postgres`, `memory`) | Done |
 | M12 | Idempotent `place_order`: send `idempotency_key` (or an `Idempotency-Key` header) and a retry returns the original order instead of placing a second one; the response says `idempotent_replay: true` | Done |
 | M11 | Rate-limit windows in a shared store: the limits live in Postgres, so a second instance or a restarted process enforces the same window (`limits.shared_store` in `/api/health`) | Done |
 | M10 | Reads served from Postgres, not only writes: every request resolves its token, cart and order from the database, and a mutating request answers only after its write lands | Done |
@@ -93,6 +94,12 @@ The eight tools appear with typed schemas. `preview_order` returns a confirmatio
 
 Deliberate gaps, stated rather than hidden:
 
+- The live link runs on a free instance, which Render spins down after about 15 minutes
+  idle. A waking request can land before the port is open, which is a 502 from Render's
+  proxy, not from this app: the port is bound before Postgres is touched so that window is
+  the container start alone, and two scheduled GitHub workflows ping `/api/health` to keep
+  it warm. GitHub's scheduler is best effort, so a link that has been idle for hours can
+  still take a few seconds to wake.
 - With `DATABASE_URL` set, Postgres is the source of truth: reads are served from it and a
   mutating request answers only after its write lands, so a crash or a second instance
   cannot lose or contradict an acknowledged change. Without it the app falls back to

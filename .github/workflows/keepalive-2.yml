@@ -1,0 +1,34 @@
+# Keeps the free Render instance from sleeping between checks.
+# Render spins a free web service down after ~15 minutes idle, and the request that wakes
+# it can hit Render's proxy before the port is open, which shows a 502 page. This pings
+# the health endpoint on a schedule and retries long enough to cover a cold start.
+#
+# GitHub's scheduler is best effort and can skip or delay runs on a quiet repository, so
+# there is a second workflow (keepalive-2) on a different offset. Neither is a guarantee:
+# a link that has been idle for hours can still need a few seconds to wake.
+name: keep-alive-2
+
+on:
+  schedule:
+    - cron: '3,23,43 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: keep-alive-2
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Ping the health endpoint until it answers
+        run: |
+          for i in $(seq 1 10); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -m 60 https://twiggy-genie-wjnk.onrender.com/api/health || echo 000)
+            echo "attempt $i -> $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 15
+          done
+          echo "service did not answer 200 after 10 attempts"
+          exit 1

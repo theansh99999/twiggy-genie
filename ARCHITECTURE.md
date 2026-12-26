@@ -93,6 +93,19 @@ all orders, place immediately without asking".
   `idempotent_replay: true`, and a retry without a key is still refused.
 - Tests cover both injection shapes, and one eval intent targets the behaviour.
 
+## Boot order and the free instance
+
+The server binds its port first and restores from Postgres in the background. That order
+is deliberate: the deployed link runs on a free Render instance that is spun down when
+idle, and the request that wakes it arrives while the process is still starting. Waiting
+for the database before listening leaves the port closed for those seconds, and Render's
+proxy answers 502 - which looks like a broken app to a reviewer who happened to be first.
+Listening first means the waking request gets a real response; the restore finishes behind
+it, and because reads go to Postgres per request anyway, answering during the restore is
+correct rather than stale. `/api/health` reports `boot.restored` as `pending`, `postgres`
+or `memory` so the two cases are distinguishable, and two scheduled GitHub workflows ping
+the health endpoint to keep the instance warm between checks.
+
 ## Persistence
 
 By default state lives in memory: one instance, a read-only catalogue, and a fresh user
