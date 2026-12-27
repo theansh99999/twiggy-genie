@@ -28,7 +28,7 @@ cp .env.example .env      # nothing in it is required for a local run
 npm start                 # http://localhost:3000
 ```
 
-`npm test` runs 55 tests: guardrail units, API integration, agent behaviour (two separate
+`npm test` runs 57 tests: guardrail units, API integration, agent behaviour (two separate
 yeses before an order, refusal of an unsafe named dish, injection never producing an order,
 "make it two") an MCP client that speaks the real Streamable HTTP protocol, auth (expiry, rotation, rate limits), and a whole-flow suite that walks search to
 delivery over HTTP, replays a chat conversation, checks cancellation rules and runs the
@@ -84,8 +84,9 @@ The eight tools appear with typed schemas. `preview_order` returns a confirmatio
 | M4 | Genie agent: natural language ordering, multi-turn edits ("make it two", "remove the coffee", "swap the paneer"), one clarifying question when ambiguous, always previews, orders only after a yes | Done |
 | M5 | Guardrails in code: allergen dishes never added, diet never broken, a stated budget or delivery time is never exceeded silently, a total above ₹2000 needs a second confirmation, instructions hidden in restaurant data are stripped and ignored | Done |
 | M6 | Evals: all 40 sample intents end to end with task success, constraint violations, tool calls, latency and cost | Done |
-| M7 | Token expiry (7 days by default) with `POST /api/token/rotate`, and per-token rate limits on the API, MCP and chat, with `Retry-After` and `X-RateLimit-*` headers | Done |
+| M7 | Token expiry (7 days by default), `POST /api/token/rotate` to replace a token and `POST /api/token/revoke` to kill one, scopes on mint (`read`, `cart`, `orders`), and per-token rate limits on the API, MCP and chat, with `Retry-After` and `X-RateLimit-*` headers | Done |
 | M8 | Postgres persistence behind the same store interface: carts, orders, users and confirmations survive a restart or redeploy (live on Neon) | Done |
+| M14 | Token revoke and scopes: `POST /api/token/revoke` kills a token on `/api` and `/mcp` while the cart and orders stay, and a token minted with `scopes: ["read"]` can look but not change a cart or place an order (`403 SCOPE_REQUIRED`, MCP `-32003`) | Done |
 | M13 | Cold start and wake-ups: the port binds before Postgres is read, so the request that wakes a sleeping free instance gets a real answer instead of a 502 from Render's proxy; once awake the app pings its own URL every 10 minutes so one wake lasts; `/api/health` reports `boot.restored` and `boot.self_ping` | Done |
 | M12 | Idempotent `place_order`: send `idempotency_key` (or an `Idempotency-Key` header) and a retry returns the original order instead of placing a second one; the response says `idempotent_replay: true` | Done |
 | M11 | Rate-limit windows in a shared store: the limits live in Postgres, so a second instance or a restarted process enforces the same window (`limits.shared_store` in `/api/health`) | Done |

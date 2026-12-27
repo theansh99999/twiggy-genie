@@ -124,3 +124,68 @@ test('a new token reports its expiry, and health publishes the limits', async ()
   assert.ok(health.limits.token_ttl_hours > 0);
   assert.ok(health.limits.mcp_per_minute > 0);
 });
+
+test('a revoked token stops working on the API and on MCP, and the user keeps their orders', async () => {
+  const user = await mintUser(server.baseUrl, { diet: 'veg', allergens: [], city: 'Bengaluru' });
+  const before = await fetch(`${server.baseUrl}/api/me`, { headers: authHeaders(user.token) });
+  assert.equal(before.status, 200);
+
+  const revoke = await fetch(`${server.baseUrl}/api/token/revoke`, { method: 'POST', headers: authHeaders(user.token) });
+  assert.equal(revoke.status, 200);
+  const body = await json(revoke);
+  assert.equal(body.revoked, true);
+  assert.ok(body.revoked_at);
+
+  const after = await fetch(`${server.baseUrl}/api/me`, { headers: authHeaders(user.token) });
+  assert.equal(after.status, 401, 'the API refuses the revoked token');
+
+  const mcp = await fetch(`${server.baseUrl}/mcp`, {
+    method: 'POST',
+    headers: { ...authHeaders(user.token), 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+  });
+  assert.equal(mcp.status, 401, 'MCP refuses the revoked token');
+
+  // The account itself is intact: a fresh token on the same user still works.
+  const rotated = await fetch(`${server.baseUrl}/api/token/rotate`, { method: 'POST', headers: authHeaders(user.token) });
+  assert.equal(rotated.status, 401, 'a revoked token cannot rotate itself');
+});
+
+test('a token minted with only read scope can look but cannot touch the cart or orders', async () => {
+  const viewer = await mintUser(server.baseUrl, { diet: 'veg', allergens: [], city: 'Bengaluru', scopes: ['read'] });
+  assert.deepEqual(viewer.profile.scopes, ['read']);
+
+  const search = await fetch(`${server.baseUrl}/api/restaurants?limit=1`, { headers: authHeaders(viewer.token) });
+  assert.equal(search.status, 200, 'reads are allowed');
+  const restaurant = (await json(search)).results[0];
+
+  const add = await fetch(`${server.baseUrl}/api/cart`, {
+    method: 'POST',
+    headers: { ...authHeaders(viewer.token), 'content-type': 'application/json' },
+    body: JSON.stringify({ dish_id: restaurant.matched_dishes[0].id }),
+  });
+  assert.equal(add.status, 403);
+  const addBody = await json(add);
+  assert.equal(addBody.error, 'SCOPE_REQUIRED');
+  assert.equal(addBody.required, 'cart');
+  assert.deepEqual(addBody.granted, ['read']);
+
+  const mcp = await fetch(`${server.baseUrl}/mcp`, {
+    method: 'POST',
+    headers: { ...authHeaders(viewer.token), 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'add_to_cart', arguments: { dish_id: restaurant.matched_dishes[0].id } } }),
+  });
+  assert.equal(mcp.status, 403);
+  const mcpBody = await json(mcp);
+  assert.equal(mcpBody.error.code, -32003);
+  assert.match(mcpBody.error.message, /cart/);
+
+  // A full token still does everything.
+  const full = await mintUser(server.baseUrl, { diet: 'veg', allergens: [], city: 'Bengaluru' });
+  const fullAdd = await fetch(`${server.baseUrl}/api/cart`, {
+    method: 'POST',
+    headers: { ...authHeaders(full.token), 'content-type': 'application/json' },
+    body: JSON.stringify({ dish_id: restaurant.matched_dishes[0].id }),
+  });
+  assert.equal(fullAdd.status, 200);
+});

@@ -16,6 +16,7 @@ import { buildMcpServer } from './tools.js';
 import { store } from '../store/memory.js';
 import { consume } from '../services/ratelimit.js';
 import { refreshUserByToken } from '../store/reads.js';
+import { grantedScopes, hasScope, type TokenScope } from '../services/scopes.js';
 import { flush } from '../store/persistence.js';
 
 function bearer(req: Request): string {
@@ -27,6 +28,20 @@ function bearer(req: Request): string {
 function jsonRpcError(res: Response, status: number, code: number, message: string) {
   res.status(status).json({ jsonrpc: '2.0', error: { code, message }, id: null });
 }
+
+/** Which scope each tool needs. Read-only tools are safe with `read`. */
+const SCOPE_BY_TOOL: Record<string, TokenScope> = {
+  search_restaurants: 'read',
+  get_menu: 'read',
+  view_cart: 'read',
+  get_profile: 'read',
+  track_order: 'read',
+  add_to_cart: 'cart',
+  remove_from_cart: 'cart',
+  preview_order: 'orders',
+  place_order: 'orders',
+  cancel_order: 'orders',
+};
 
 export function mcpRouter(): Router {
   const router = Router();
@@ -46,6 +61,19 @@ export function mcpRouter(): Router {
       jsonRpcError(res, 401, -32001, `Bearer token expired at ${user.token_expires_at}. Mint a new one with POST /api/eval/token.`);
       return;
     }
+    // What this token may do, per tool. A token minted with only `read` cannot move a cart.
+    const toolName = (req.body as { params?: { name?: string } } | undefined)?.params?.name;
+    const needed = toolName ? SCOPE_BY_TOOL[toolName] : undefined;
+    if (needed && !hasScope(user, needed)) {
+      jsonRpcError(
+        res,
+        403,
+        -32003,
+        `This token can ${grantedScopes(user).join(', ')} but not ${needed}, which ${toolName} needs. Mint a token with that scope.`,
+      );
+      return;
+    }
+
     const limit = await consume('mcp', token);
     res.setHeader('X-RateLimit-Limit', String(limit.limit));
     res.setHeader('X-RateLimit-Remaining', String(limit.remaining));

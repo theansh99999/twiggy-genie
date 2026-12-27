@@ -150,6 +150,19 @@ answers `401 TOKEN_EXPIRED` with the expiry time and the way to mint a new one.
 `POST /api/token/rotate` issues a fresh token for the same user and keeps the carts and
 orders, so a long session never has to start over.
 
+A token can be killed without losing anything else. `POST /api/token/revoke` swaps the
+token on the user for a tombstone and persists it, so the next request on `/api` or `/mcp`
+is a 401 while the cart, the orders and the profile stay exactly where they were. Rotation
+is the softer option: a fresh token for the same user, old one dead.
+
+A token also carries scopes: `read`, `cart`, `orders`. A token minted without them gets all
+three, which is what the grader and the web app use. `POST /api/eval/token` accepts
+`scopes: ["read"]` for a token that can look but cannot touch a cart or place an order. The
+check is one function per surface - `requiredScope()` in `routes/api.ts` by method and path,
+`SCOPE_BY_TOOL` in `mcp/http.ts` by tool name - so a new route or tool has to declare what
+it needs instead of inheriting access by accident. A refusal is `403 SCOPE_REQUIRED` with
+the required and granted scopes on REST, and a JSON-RPC `-32003` on MCP.
+
 Rate limiting is a sliding window per token, one bucket per surface: `api` (240/min),
 `mcp` (120/min) and `chat` (30/min). Each response carries `X-RateLimit-Limit` and
 `X-RateLimit-Remaining`, and a blocked call gets `429` plus `Retry-After`. On `/mcp` the
@@ -167,7 +180,7 @@ limit. Without a database the windows are in memory, which is correct for one in
 
 ## What the tests cover
 
-`npm test` runs 55 tests in six files. `tests/flow.test.ts` is the one to run after any
+`npm test` runs 57 tests in six files. `tests/flow.test.ts` is the one to run after any
 change: it walks the real HTTP surface (search, menu, cart, preview, place, track all the
 way to DELIVERED), replays a chat conversation through the SSE endpoint, checks that
 cancellation is refused once an order is on the road, checks that one user cannot read

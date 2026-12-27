@@ -51,6 +51,15 @@ export const store = {
     record('user', profile.id, profile);
     return profile;
   },
+  /** Kills the bearer token. The profile, cart and orders stay where they are. */
+  revokeToken(profile: UserProfile, revokedAt: string): UserProfile {
+    tokenToUser.delete(profile.token);
+    profile.revoked_at = revokedAt;
+    profile.token = `revoked_${profile.id}`;
+    users.set(profile.id, profile);
+    record('user', profile.id, profile);
+    return profile;
+  },
   getUser(id: string): UserProfile | undefined {
     return users.get(id);
   },

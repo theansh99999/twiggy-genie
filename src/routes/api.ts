@@ -19,6 +19,7 @@ import {
   placeOrder,
   previewOrder,
   publicProfile,
+  revokeToken,
   removeFromCart,
   searchRestaurants,
   trackOrder,
@@ -32,6 +33,7 @@ import { getWhy } from '../services/why.js';
 import { refreshCart, refreshConfirmation, refreshOrder, refreshOrdersForUser, refreshUserByToken } from '../store/reads.js';
 import { flush } from '../store/persistence.js';
 import { bootState } from '../store/boot.js';
+import { grantedScopes, hasScope, type TokenScope } from '../services/scopes.js';
 import { Genie } from '../agent/genie.js';
 import { resolvedModel } from '../agent/llm.js';
 import { stageDurationSeconds } from '../services/simulator.js';
@@ -83,11 +85,33 @@ export async function requireUser(req: Request, res: Response, next: NextFunctio
     });
     return;
   }
+  // Token management is always allowed, so a token that lost a scope can still be rotated
+  // or revoked.
+  const scope = requiredScope(req.method, req.path);
+  if (scope && !hasScope(user, scope)) {
+    res.status(403).json({
+      error: 'SCOPE_REQUIRED',
+      message: `This token can ${grantedScopes(user).join(', ')} but not ${scope}. Mint a token with that scope, or use one with all three.`,
+      required: scope,
+      granted: grantedScopes(user),
+    });
+    return;
+  }
   req.user = user;
   // The cart is the one piece of state almost every route touches: refresh it here so
   // a request never serves a cart that another instance has already changed.
   await refreshCart(user.id);
   next();
+}
+
+/** Which scope a route needs. Reads need `read`, cart changes `cart`, orders `orders`. */
+function requiredScope(method: string, path: string): TokenScope | null {
+  if (path.startsWith('/token/')) return null;
+  if (path === '/me' && method !== 'GET') return null;
+  if (method === 'GET') return 'read';
+  if (path.startsWith('/cart')) return 'cart';
+  if (path.startsWith('/orders')) return 'orders';
+  return null;
 }
 
 const dietSchema = z.enum(['veg', 'jain', 'eggetarian', 'nonveg']);
@@ -98,6 +122,9 @@ const tokenRequestSchema = z.object({
   city: z.string().default('Bengaluru'),
   budget: z.number().positive().max(100000).default(500),
   name: z.string().optional(),
+  // Narrow a token on purpose: ["read"] for a viewer, ["read","cart"] to build carts but
+  // never place an order. Omitted means all three.
+  scopes: z.array(z.enum(['read', 'cart', 'orders'])).optional(),
 });
 
 const profilePatchSchema = z.object({
@@ -207,6 +234,20 @@ export function apiRouter(): Router {
     const expiresAt = new Date(Date.now() + TOKEN_TTL_HOURS * 3600_000).toISOString();
     store.rotateToken(req.user!, fresh, expiresAt);
     res.json({ token: fresh, expires_at: expiresAt, user_id: req.user!.id });
+  });
+
+  /**
+   * Kills the token that calls it. The user, cart and orders stay; the bearer token stops
+   * working on both /api and /mcp immediately. Rotate first if a replacement is wanted.
+   */
+  router.post('/token/revoke', requireUser, (req, res) => {
+    const revoked = revokeToken(req.user!);
+    res.json({
+      revoked: true,
+      user_id: revoked.id,
+      revoked_at: revoked.revoked_at,
+      note: 'This token no longer works on /api or /mcp. POST /api/eval/token mints a new one.',
+    });
   });
 
   router.get('/cities', (_req, res) => {

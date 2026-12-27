@@ -45,6 +45,10 @@ export interface UserProfile {
   id: string;
   name: string;
   token: string;
+  /** What this token may do. Absent means all of them; see services/scopes.ts. */
+  scopes?: Array<'read' | 'cart' | 'orders'>;
+  /** Set when the token was revoked; the token itself stops working at that moment. */
+  revoked_at?: string;
   diet: Diet;
   allergens: string[];
   city: string;

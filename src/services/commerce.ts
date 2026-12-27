@@ -121,6 +121,7 @@ export interface CreateUserInput {
   city?: string;
   budget?: number;
   name?: string;
+  scopes?: Array<'read' | 'cart' | 'orders'>;
 }
 
 /** Token lifetime. Long enough for an evaluation run, short enough to matter. */
@@ -143,6 +144,7 @@ export function createUser(input: CreateUserInput): UserProfile {
     id: newId('user'),
     name: input.name?.trim() || 'Twiggy user',
     token: newToken(),
+    scopes: input.scopes?.length ? input.scopes : ['read', 'cart', 'orders'],
     diet: input.diet,
     allergens: normalizeAllergens(input.allergens),
     city,
@@ -203,6 +205,7 @@ export function publicProfile(profile: UserProfile) {
     city: profile.city,
     address: profile.address,
     default_budget: profile.default_budget,
+    scopes: profile.scopes?.length ? profile.scopes : ['read', 'cart', 'orders'],
   };
 }
 
@@ -742,6 +745,16 @@ export function placeOrder(
   confirmation.used_at = now.toISOString();
   store.clearCart(profile.id);
   return order;
+}
+
+/**
+ * Revokes the token on this profile. The user, their cart and their orders stay; only the
+ * bearer token stops working, so a leaked token can be killed without losing state.
+ */
+export function revokeToken(profile: UserProfile): UserProfile {
+  const revokedAt = new Date().toISOString();
+  store.revokeToken(profile, revokedAt);
+  return profile;
 }
 
 export function trackOrder(profile: UserProfile, orderId?: string) {
