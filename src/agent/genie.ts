@@ -26,6 +26,7 @@ import {
   type SearchFilters,
 } from '../services/commerce.js';
 import { parseRequest, type ParsedRequest } from './nlu.js';
+import { mergePlans } from './plan.js';
 import { llmEnabled, parseWithGemini } from './llm.js';
 import { dataset } from '../data/dataset.js';
 import { dishViolations, normalizeAllergens } from '../domain/guardrails.js';
@@ -51,6 +52,8 @@ interface Session {
   /** A concrete option the agent offered when the exact request had no safe match. */
   pendingSuggestion?: { dish_id: string; restaurant_id: string; label: string };
   lastRestaurantId?: string;
+  /** Which planner produced the last parse: the rules alone, or rules plus the model. */
+  planner?: 'rules' | 'rules+gemini';
   turns: number;
 }
 
@@ -79,21 +82,13 @@ export class Genie {
 
   /** One user turn -> a stream of events the UI can render as it happens. */
   async *handle(message: string): AsyncGenerator<GenieEvent> {
-    const parsed = parseRequest(message, this.profile.city);
-    if (llmEnabled()) {
-      // The model reads the wording; the rules still decide what is allowed.
-      const fromModel = await parseWithGemini(message);
-      if (fromModel) {
-        for (const [key, value] of Object.entries(fromModel)) {
-          if (value === undefined || value === null) continue;
-          // An empty list from the model must not erase what the rules found.
-          if (Array.isArray(value) && value.length === 0) continue;
-          (parsed as any)[key] = value;
-        }
-        if (parsed.intent === 'unknown' && fromModel.intent) parsed.intent = fromModel.intent;
-        parsed.vague = parsed.intent === 'order' && !hasSignal(parsed);
-      }
-    }
+    const ruleParse = parseRequest(message, this.profile.city);
+    // The model plans the reading of the sentence; the rules stay the guardrail and win
+    // wherever being wrong would be unsafe. See agent/plan.ts for the exact policy.
+    const modelParse = llmEnabled() ? await parseWithGemini(message) : null;
+    const { parsed, planner } = mergePlans(ruleParse, modelParse);
+    this.session.planner = planner;
+    parsed.vague = parsed.intent === 'order' && !hasSignal(parsed);
     this.session.turns += 1;
     // A budget stays stated for the rest of the conversation, so the follow-up
     // "yes" still gets a preview measured against it.

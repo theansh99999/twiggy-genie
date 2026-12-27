@@ -80,7 +80,8 @@ export async function parseWithGemini(text: string): Promise<LlmParse | null> {
   for (const model of FALLBACK_MODELS()) {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 6000);
+      // A slow model must not hold the chat: past this the rules answer alone.
+      const timer = setTimeout(() => controller.abort(), Number(process.env.PLANNER_TIMEOUT_MS ?? 4000));
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
         {

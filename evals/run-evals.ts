@@ -36,6 +36,14 @@ interface Intent {
 const intents: Intent[] = JSON.parse(readFileSync(path.join(root, 'data/dataset/intents.json'), 'utf8'));
 
 const verbose = process.argv.includes('--verbose');
+// Chunked runs, for when the model planner is enabled and 40 conversations would take
+// longer than one command should: --from=1 --to=10 runs a slice, the totals still print.
+const argValue = (name: string): number | undefined => {
+  const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
+  return hit ? Number(hit.split('=')[1]) : undefined;
+};
+const from = argValue('from');
+const to = argValue('to');
 
 interface IntentResult {
   id: number;
@@ -198,7 +206,8 @@ async function runIntent(intent: Intent): Promise<IntentResult> {
 async function main() {
   resetSessions();
   const results: IntentResult[] = [];
-  for (const intent of intents) {
+  const slice = intents.filter((i) => (from === undefined || i.id >= from) && (to === undefined || i.id <= to));
+  for (const intent of slice) {
     results.push(await runIntent(intent));
   }
 

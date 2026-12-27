@@ -201,6 +201,8 @@ export function apiRouter(): Router {
         provider: process.env.LLM_PROVIDER ?? 'none',
         model: process.env.LLM_PROVIDER === 'gemini' ? resolvedModel() : null,
         key_configured: Boolean(process.env.GEMINI_API_KEY),
+        // Gemini plans the parse; the rule engine stays the guardrail either way.
+        planner: process.env.LLM_PROVIDER === 'gemini' && process.env.GEMINI_API_KEY ? 'rules+gemini' : 'rules',
       },
       time: new Date().toISOString(),
     });

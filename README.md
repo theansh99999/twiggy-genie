@@ -28,7 +28,7 @@ cp .env.example .env      # nothing in it is required for a local run
 npm start                 # http://localhost:3000
 ```
 
-`npm test` runs 57 tests: guardrail units, API integration, agent behaviour (two separate
+`npm test` runs 63 tests: guardrail units, API integration, agent behaviour (two separate
 yeses before an order, refusal of an unsafe named dish, injection never producing an order,
 "make it two") an MCP client that speaks the real Streamable HTTP protocol, auth (expiry, rotation, rate limits), and a whole-flow suite that walks search to
 delivery over HTTP, replays a chat conversation, checks cancellation rules and runs the
@@ -86,6 +86,7 @@ The eight tools appear with typed schemas. `preview_order` returns a confirmatio
 | M6 | Evals: all 40 sample intents end to end with task success, constraint violations, tool calls, latency and cost | Done |
 | M7 | Token expiry (7 days by default), `POST /api/token/rotate` to replace a token and `POST /api/token/revoke` to kill one, scopes on mint (`read`, `cart`, `orders`), and per-token rate limits on the API, MCP and chat, with `Retry-After` and `X-RateLimit-*` headers | Done |
 | M8 | Postgres persistence behind the same store interface: carts, orders, users and confirmations survive a restart or redeploy (live on Neon) | Done |
+| M15 | Gemini as the planner: the model reads the sentence (intent, cuisine, dish, quantity) while the rule engine keeps the veto - allergens are unioned so the model can add one but never drop one, budgets and ETAs take the stricter value, intent is the model's only when the rules had none, and a timeout, error or junk output leaves the rule parse standing | Done |
 | M14 | Token revoke and scopes: `POST /api/token/revoke` kills a token on `/api` and `/mcp` while the cart and orders stay, and a token minted with `scopes: ["read"]` can look but not change a cart or place an order (`403 SCOPE_REQUIRED`, MCP `-32003`) | Done |
 | M13 | Cold start and wake-ups: the port binds before Postgres is read, so the request that wakes a sleeping free instance gets a real answer instead of a 502 from Render's proxy; once awake the app pings its own URL every 10 minutes so one wake lasts; `/api/health` reports `boot.restored` and `boot.self_ping` | Done |
 | M12 | Idempotent `place_order`: send `idempotency_key` (or an `Idempotency-Key` header) and a retry returns the original order instead of placing a second one; the response says `idempotent_replay: true` | Done |
@@ -161,11 +162,20 @@ forced restart with `/api/health` reporting `persistence.enabled: true` and `fai
 
 ## AI usage log
 
-- The Genie agent's default planner is rule-based: regexes over a known vocabulary
-  (cuisines, allergens, dish words from the dataset). It makes no model calls.
-- `src/agent/llm.ts` is where a model provider belongs; the tool loop, guardrails and
-  confirmation flow are model-independent, so an LLM only changes how the request is
-  parsed, never what is allowed.
+- Two planners read every message. `src/agent/nlu.ts` is deterministic: regexes over a
+  known vocabulary, no model call, and it is what the tests and the evals run by default.
+- `src/agent/llm.ts` adds Gemini when `LLM_PROVIDER=gemini` and a key are set. It returns
+  the same structured request shape, with a 4 s timeout (`PLANNER_TIMEOUT_MS`) and a
+  fallback model.
+- `src/agent/plan.ts` merges them, and the policy is the point: allergens are unioned so
+  the model can add one but never drop one, budget and ETA take the stricter of the two,
+  intent is the model's only when the rules had none, and cuisine / dish / quantity are the
+  model's because that is language. Whatever comes out, guardrails, preview and the
+  confirmation id run afterwards unchanged, so a model can never widen what is allowed.
+- Measured: with the rule planner, 40/40 evals, 0 constraint violations, 0 approved
+  overruns. With Gemini in the loop, 40/40 across the same intents in chunks (the free
+  tier rate-limits after a while and those turns fall back to the rules, which is the
+  designed behaviour), and the live QA suite runs against the deployed model planner.
 - The project was built with AI assistance for code, tests and docs; every number in this
   README comes from a run in this repo (`npm test`, `npm run evals`), not from a claim.
 

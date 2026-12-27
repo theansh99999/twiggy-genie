@@ -67,6 +67,27 @@ for Claude, ChatGPT and our own chat, because all three go through the same serv
 - A total above ₹2000 → `place_order` refuses unless `confirm_total_over_2000=true`, which
   the agent only sends after the user confirmed that exact amount.
 
+## Two planners, one guardrail
+
+`src/agent/nlu.ts` parses a message with regexes and a known vocabulary: deterministic, no
+key, no network, and it is what the tests and the evals run by default. `src/agent/llm.ts`
+adds Gemini when a key is configured: better at wording ("something light", "nothing with
+peanuts"), 4 second timeout, one fallback model, and a sanitizer that drops anything outside
+the allowed shape.
+
+`src/agent/plan.ts` merges the two, and the policy is the interesting part:
+
+- **allergens** are unioned - the model may add one the rules missed, never remove one the
+  rules found;
+- **budget and ETA** take the stricter value, so "under 300" cannot become 350;
+- **intent** is the model's only when the rules returned `unknown`;
+- **cuisine, dish, quantity** are the model's, because that is what it is good at.
+
+Everything downstream - guardrails, preview, confirmation id, order - is unchanged and does
+not know which planner produced the parse. A model outage, timeout, rate limit or junk
+answer leaves the rule result standing, so the failure mode is "slightly dumber parse", not
+"different behaviour".
+
 ## Guardrails, and why they are not in the prompt
 
 `src/domain/guardrails.ts` is pure functions over (profile, dish): diet rules per diet type,
@@ -180,7 +201,7 @@ limit. Without a database the windows are in memory, which is correct for one in
 
 ## What the tests cover
 
-`npm test` runs 57 tests in six files. `tests/flow.test.ts` is the one to run after any
+`npm test` runs 63 tests in six files. `tests/flow.test.ts` is the one to run after any
 change: it walks the real HTTP surface (search, menu, cart, preview, place, track all the
 way to DELIVERED), replays a chat conversation through the SSE endpoint, checks that
 cancellation is refused once an order is on the road, checks that one user cannot read
