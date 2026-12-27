@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Twiggy Genie - mobile and keyboard design v1</title>
+<style>
+  :root {
+    --ink:#1c1917; --muted:#78716c; --bg:#faf7f2; --card:#fff; --line:#ece7e0;
+    --amber:#e07a1f; --amber-soft:#fdf1e3; --teal:#0f766e; --teal-soft:#e6f4f1;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:-apple-system,"Segoe UI",Inter,Roboto,sans-serif; background:#f2ede6; color:var(--ink); padding:28px 32px 40px; }
+  h1 { font-size:22px; letter-spacing:-.3px; }
+  .sub { color:var(--muted); font-size:13px; margin-top:4px; }
+  .row { display:flex; gap:36px; align-items:flex-start; margin-top:26px; flex-wrap:wrap; }
+  .phone { width:390px; height:844px; border-radius:38px; background:var(--bg); border:10px solid #1c1917; overflow:hidden; position:relative; display:flex; flex-direction:column; box-shadow:0 18px 40px rgba(28,25,23,.18); }
+  .caption { font-size:12.5px; color:var(--muted); margin-top:10px; text-align:center; width:390px; }
+  /* header */
+  .hd { background:#fff; border-bottom:1px solid var(--line); padding:10px 14px; display:flex; align-items:center; gap:8px; }
+  .mark { width:26px; height:26px; border-radius:8px; background:var(--amber); display:grid; place-items:center; color:#fff; font-weight:800; font-size:12px; flex:0 0 26px; }
+  .brand { font-weight:700; font-size:15px; letter-spacing:-.2px; }
+  .chips { display:flex; gap:6px; margin-left:auto; overflow-x:auto; scrollbar-width:none; }
+  .chip { border:1px solid var(--line); background:#fff; border-radius:999px; padding:6px 10px; font-size:12px; white-space:nowrap; color:#44403c; }
+  .chip.prof { background:var(--amber-soft); border-color:#f6d9b8; color:#8a4b0c; font-weight:600; }
+  /* chat */
+  .chat { flex:1; overflow-y:auto; padding:14px 14px 8px; }
+  .msg { display:flex; gap:9px; margin-bottom:12px; }
+  .who { width:26px; height:26px; border-radius:8px; flex:0 0 26px; display:grid; place-items:center; font-size:11px; font-weight:700; }
+  .me { background:#e7e5e4; color:#57534e; }
+  .ai { background:var(--ink); color:#fff; }
+  .bubble { background:#fff; border:1px solid var(--line); border-radius:13px; padding:10px 12px; font-size:13.5px; line-height:1.5; }
+  .bubble.plain { background:#f1ede7; border-color:#e8e2da; }
+  .tool { display:flex; align-items:center; gap:8px; border:1px solid var(--line); background:#fff; border-radius:10px; padding:8px 10px; font-size:12px; color:#57534e; margin-bottom:8px; }
+  .tool b { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-weight:600; color:#0f766e; font-size:11.5px; }
+  .tick { margin-left:auto; color:#16a34a; font-weight:700; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:10px; }
+  .card h4 { font-size:13px; margin-bottom:6px; }
+  .card .line { display:flex; justify-content:space-between; font-size:12.5px; color:#57534e; padding:3px 0; }
+  .card .line.tot { border-top:1px dashed var(--line); margin-top:6px; padding-top:7px; font-weight:700; color:var(--ink); font-size:13.5px; }
+  .cta { width:100%; border:0; border-radius:11px; background:var(--ink); color:#fff; font:inherit; font-weight:600; font-size:13.5px; padding:11px; margin-top:9px; }
+  .cta.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  /* sticky cart bar + composer */
+  .cartbar { display:flex; align-items:center; gap:10px; background:var(--amber); color:#fff; padding:11px 14px; font-size:13px; font-weight:600; }
+  .cartbar .badge { background:rgba(255,255,255,.22); border-radius:999px; padding:2px 8px; font-size:12px; }
+  .cartbar .chev { margin-left:auto; }
+  .composer { display:flex; gap:8px; padding:10px 12px 14px; background:#fff; border-top:1px solid var(--line); }
+  .field { flex:1; border:1px solid var(--line); border-radius:12px; padding:10px 12px; font-size:13px; color:var(--muted); background:#fff; }
+  .send { width:40px; height:40px; border-radius:12px; border:0; background:var(--amber); color:#fff; font-size:16px; }
+  /* sheet */
+  .scrim { position:absolute; inset:0; background:rgba(28,25,23,.34); }
+  .sheet { position:absolute; left:0; right:0; bottom:0; background:#fff; border-radius:20px 20px 0 0; padding:12px 14px 16px; box-shadow:0 -12px 30px rgba(28,25,23,.18); }
+  .grab { width:38px; height:4px; border-radius:999px; background:#e0dbd3; margin:0 auto 10px; }
+  .sheet h3 { font-size:15px; margin-bottom:2px; }
+  .sheet .sub2 { font-size:12px; color:var(--muted); margin-bottom:10px; }
+  .item { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); font-size:13px; }
+  .stepper { margin-left:auto; display:flex; align-items:center; gap:10px; }
+  .stepper button { width:26px; height:26px; border-radius:8px; border:1px solid var(--line); background:#fff; font:inherit; font-size:15px; line-height:1; }
+  /* spec */
+  .spec { flex:1; min-width:420px; display:grid; gap:14px; grid-template-columns:1fr 1fr; align-content:start; }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:16px; padding:16px 18px; }
+  .panel h3 { font-size:14px; margin-bottom:8px; }
+  .panel ul { margin:0; padding-left:18px; }
+  .panel li { font-size:12.8px; line-height:1.65; color:#44403c; }
+  .kbd { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11.5px; background:#f1ede7; border:1px solid #e8e2da; border-bottom-width:2px; border-radius:6px; padding:1px 5px; }
+  .note { grid-column:1 / -1; background:var(--amber-soft); border:1px solid #f6d9b8; color:#8a4b0c; border-radius:14px; padding:12px 16px; font-size:12.8px; }
+  .focus { outline:3px solid #2563eb; outline-offset:2px; border-radius:10px; }
+  @media (max-width: 900px) { body { padding:16px; } .spec { grid-template-columns:1fr; min-width:0; } .row { gap:20px; } }
+</style>
+</head>
+<body>
+  <h1>Twiggy Genie - mobile layout and keyboard navigation, design v1</h1>
+  <div class="sub">Proposal only. Nothing here is built into the app yet: this page is a static mock, sitting in design/ so he can approve or change it first.</div>
+
+  <div class="row">
+    <!-- state 1: chat with sticky cart bar -->
+    <div>
+      <div class="phone">
+        <div class="hd">
+          <div class="mark">t</div>
+          <div class="brand">twiggy <span style="font-weight:500;color:var(--muted);font-size:12px">genie</span></div>
+          <div class="chips">
+            <button class="chip">Bengaluru</button>
+            <button class="chip prof">Veg &middot; no peanut</button>
+          </div>
+        </div>
+        <div class="chat">
+          <div class="msg"><div class="who me">You</div><div class="bubble plain">order something spicy under 300 that arrives in 30 minutes, no peanuts</div></div>
+          <div class="msg"><div class="who ai">G</div><div style="flex:1">
+            <div class="tool"><b>search_restaurants</b> 0 match, 159 removed <span class="tick">&#10003;</span></div>
+            <div class="bubble">Nothing safe matches spicy, under &#8377;300, within 30 min and no peanut. The closest is Mysore Masala Dosa at Sweet Corner 85: &#8377;301 all in, about 39 min, which is &#8377;1 over the &#8377;300 you said. Want me to go ahead with that price?</div>
+          </div></div>
+          <div class="msg"><div class="who me">You</div><div class="bubble plain">yes</div></div>
+          <div class="msg"><div class="who ai">G</div><div style="flex:1">
+            <div class="card">
+              <h4>Mysore Masala Dosa &middot; Sweet Corner 85</h4>
+              <div class="line"><span>Item total</span><span>&#8377;301</span></div>
+              <div class="line"><span>Delivery</span><span>&#8377;0</span></div>
+              <div class="line tot"><span>Total</span><span>&#8377;301</span></div>
+              <button class="cta">Place order</button>
+              <button class="cta ghost">Change something</button>
+            </div>
+          </div></div>
+        </div>
+        <div class="cartbar"><span class="badge">1 item</span><span>&#8377;301</span><span style="opacity:.85;font-weight:500">View cart</span><span class="chev">&#9650;</span></div>
+        <div class="composer"><div class="field focus">Ask Genie for anything &middot; "make it two"</div><button class="send">&#8593;</button></div>
+      </div>
+      <div class="caption">1. Chat on a phone: header chips scroll, cart is a bar you tap, composer pinned at the bottom.</div>
+    </div>
+
+    <!-- state 2: cart sheet open -->
+    <div>
+      <div class="phone">
+        <div class="hd">
+          <div class="mark">t</div>
+          <div class="brand">twiggy <span style="font-weight:500;color:var(--muted);font-size:12px">genie</span></div>
+          <div class="chips"><button class="chip">Bengaluru</button><button class="chip prof">Veg &middot; no peanut</button></div>
+        </div>
+        <div class="chat" style="filter:blur(1.2px)">
+          <div class="msg"><div class="who me">You</div><div class="bubble plain">order something spicy under 300</div></div>
+          <div class="msg"><div class="who ai">G</div><div style="flex:1"><div class="bubble">The closest is Mysore Masala Dosa at Sweet Corner 85, &#8377;301 all in.</div></div></div>
+        </div>
+        <div class="scrim"></div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <h3>Your cart <span style="color:var(--muted);font-weight:500;font-size:12px">2 items</span></h3>
+          <div class="sub2">Sweet Corner 85 &middot; 39 min</div>
+          <div class="item"><span>Mysore Masala Dosa</span><span class="stepper"><button>&minus;</button>1<button>+</button></span></div>
+          <div class="item"><span>Jeera Rice</span><span class="stepper"><button>&minus;</button>2<button>+</button></span></div>
+          <div class="card" style="margin-top:10px"><div class="line tot"><span>Total</span><span>&#8377;418</span></div></div>
+          <button class="cta">Review and place</button>
+          <button class="cta ghost">Close</button>
+        </div>
+      </div>
+      <div class="caption">2. The cart opens as a bottom sheet: Esc or the grab bar closes it, focus goes back to where it was.</div>
+    </div>
+
+    <div class="spec">
+      <div class="panel">
+        <h3>Layout rules</h3>
+        <ul>
+          <li>One breakpoint at <b>860px</b>. Above it, today's two-column app is untouched: chat left, cart right.</li>
+          <li>Below it: one column. Header keeps the logo and two chips, the profile chip scrolls horizontally rather than wrapping.</li>
+          <li>The cart panel becomes a bottom sheet with a sticky bar that always shows items and total.</li>
+          <li>The composer stays pinned above the keyboard; the chat scrolls under it, never the whole page.</li>
+          <li>Tap targets at least 44px; the +/- steppers get 44px hit areas even though they look 26px.</li>
+          <li>Tables and long ids wrap instead of scrolling sideways; order ids stay selectable for copy.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>Keyboard model</h3>
+        <ul>
+          <li><span class="kbd">Tab</span> order: skip link, city chip, profile chip, cart bar, composer, send.</li>
+          <li><span class="kbd">/</span> jumps to the composer from anywhere; <span class="kbd">Esc</span> closes the sheet or the profile dialog and returns focus to the control that opened it.</li>
+          <li><span class="kbd">Enter</span> sends, <span class="kbd">Shift</span>+<span class="kbd">Enter</span> is a newline, <span class="kbd">&uarr;</span> recalls the last message.</li>
+          <li>Answer streams into a live region: the question is announced once it is complete, not word by word.</li>
+          <li>Every control has a visible focus ring (3px, offset 2px) that survives on the cream background.</li>
+          <li>The order timeline is a list with <span class="kbd">&uarr;</span>/<span class="kbd">&darr;</span> between stages, and each stage reads its status aloud.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>Accessibility</h3>
+        <ul>
+          <li>Sheet and dialogs are <b>role="dialog"</b> with a focus trap; the page behind is inert.</li>
+          <li>Cart total and cart bar are <b>aria-live="polite"</b>, so a change is heard without stealing focus.</li>
+          <li>Reduced motion honoured: no sheet spring, no streaming caret animation.</li>
+          <li>Colour is never the only signal: "over budget" carries words, not just amber.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>How it gets tested</h3>
+        <ul>
+          <li>Headless Chrome at 390x844 and 1440x900 with a screenshot per state, added to the live QA harness.</li>
+          <li>A keyboard-only pass driven by CDP: Tab to the composer, type, Enter, Tab to Place order, Enter, and assert the order exists.</li>
+          <li>Existing 17-check live suite keeps running, so the desktop path cannot regress.</li>
+          <li>No change to any API or MCP contract; this is presentation only.</li>
+        </ul>
+      </div>
+      <div class="note">Not built yet. On his approval I will build it as one commit behind the existing breakpoint, keep the desktop layout byte-identical, run the suite and evals, deploy, and re-verify the live link at both sizes.</div>
+    </div>
+  </div>
+</body>
+</html>
