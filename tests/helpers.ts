@@ -35,7 +35,7 @@ export async function startTestServer(): Promise<TestServer> {
 
 export async function mintUser(
   baseUrl: string,
-  body: { diet?: string; allergens?: string[]; city?: string; budget?: number } = {},
+  body: { diet?: string; allergens?: string[]; city?: string; budget?: number; scopes?: Array<'read' | 'cart' | 'orders'> } = {},
 ) {
   const res = await fetch(`${baseUrl}/api/eval/token`, {
     method: 'POST',
@@ -43,7 +43,11 @@ export async function mintUser(
     body: JSON.stringify({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 500, ...body }),
   });
   if (res.status !== 201) throw new Error(`token failed: ${res.status} ${await res.text()}`);
-  return (await res.json()) as { token: string; user_id: string; profile: Record<string, unknown> };
+  return (await res.json()) as {
+    token: string;
+    user_id: string;
+    profile: Record<string, unknown> & { scopes?: string[] };
+  };
 }
 
 export function authHeaders(token: string) {
