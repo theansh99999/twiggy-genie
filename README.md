@@ -20,6 +20,16 @@ India AI Open 2026, Round 2, AI Engineer (Build).
 3. A Genie web app that streams the agent's tool calls, shows a live cart, and only places
    an order after the user confirms a priced preview.
 
+## Demo
+
+![Twiggy Genie on the live link: onboarding, one request that stops at a question, then the order](design/demo.gif)
+
+Recorded from the live link on 27 Dec, not from a local build: the profile setup, one headline
+request that ends in a question rather than an order, then the yes that places it. To
+regenerate it, `node scripts/demo-gif.mjs https://twiggy-genie-wjnk.onrender.com` writes the
+frames to `/tmp/demo-frames` and the ffmpeg command in that script's header assembles
+`design/demo.gif`.
+
 ## Run it locally
 
 ```bash
