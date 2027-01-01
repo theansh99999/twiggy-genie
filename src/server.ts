@@ -95,7 +95,9 @@ if (isEntryPoint) {
   // Render spins a free instance down after ~15 minutes with no traffic. Once something
   // has woken us, this keeps us awake: a request to our own public URL counts as traffic,
   // so the next visitor does not pay a cold start. It cannot help while we are asleep -
-  // that first request still wakes the container - but it means one wake lasts.
+  // that first request still wakes the container - but it means one wake lasts. Five
+  // minutes, not ten: Render's idle window is fifteen, and a keep-alive that lands at the
+  // edge of it is no keep-alive at all.
   const publicUrl = process.env.RENDER_EXTERNAL_URL ?? process.env.PUBLIC_URL;
   if (publicUrl) {
     markSelfPing(true);
@@ -103,7 +105,7 @@ if (isEntryPoint) {
       fetch(`${publicUrl.replace(/\/$/, '')}/api/health`).catch(() => {
         /* a failed self-ping is not worth a log line every ten minutes */
       });
-    }, 10 * 60 * 1000);
+    }, 5 * 60 * 1000);
     timer.unref();
   }
 

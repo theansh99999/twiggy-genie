@@ -113,8 +113,13 @@ Deliberate gaps, stated rather than hidden:
   so one visitor keeps it awake. What cannot be fixed from inside: the very first request
   after a long quiet spell can still be answered by Render with a 502 page before the
   container exists, and a retry a second later loads normally in about 20 seconds. Two
-  scheduled GitHub workflows also ping it, but GitHub's scheduler is best effort (it fired
-  5 times in 28 hours on this repo), so they reduce that window rather than remove it.
+  scheduled GitHub workflows also ping it every five minutes, but GitHub's scheduler is
+  best effort (it fired 5 times in 28 hours on this repo at first), so they reduce that
+  window rather than remove it. On 1 Jan the link was unreachable for a stretch of hours
+  with 20 consecutive 502s from Render's edge while the service itself was Live and healthy
+  behind it: that is what a free instance looks like when every wake attempt misses, and the
+  honest answer is that a free instance cannot promise otherwise. If it must be up every
+  minute until 31 Jan, it needs a paid instance or an external pinger every few minutes.
 - With `DATABASE_URL` set, Postgres is the source of truth: reads are served from it and a
   mutating request answers only after its write lands, so a crash or a second instance
   cannot lose or contradict an acknowledged change. Without it the app falls back to

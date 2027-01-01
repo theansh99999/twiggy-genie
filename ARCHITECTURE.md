@@ -127,7 +127,7 @@ correct rather than stale. `/api/health` reports `boot.restored` as `pending`, `
 or `memory` so the two cases are distinguishable.
 
 Waking is only half of it. Render's free tier sleeps after ~15 minutes without traffic, so
-once the app is awake it requests its own public URL (`RENDER_EXTERNAL_URL`) every ten
+once the app is awake it requests its own public URL (`RENDER_EXTERNAL_URL`) every five
 minutes: that counts as traffic, so a single visitor keeps it up instead of it dropping
 back to sleep two minutes later. `boot.self_ping` in the health body says whether that loop
 is running. It cannot help from cold - nothing inside a stopped container runs - which is
